@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.0.2",
+          "buildVersion": "120",
+          "date": "2026-11-30",
+          "localizedDescription": "Fixes blank widgets with FlareStore signing by letting the widget find the App Group in the containing app profile. Sign both the app and widget with App Groups and install over the existing app without uninstalling. Message contents stay on the device. Signed-device verification is pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.0.2-b120/Widget-for-Messages-Sideloaded-iOS-iPadOS-120-unsigned.ipa",
+          "size": 45383113,
+          "minOSVersion": "18.4"
+        },
+        {
           "version": "2.0.1",
           "buildVersion": "119",
           "date": "2026-11-30",
