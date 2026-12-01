@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.0.1",
+          "buildVersion": "119",
+          "date": "2026-11-30",
+          "localizedDescription": "Restores message widgets after an iPhone transfer by finding the App Group granted by the current signer and migrating messages from private local storage. Empty widgets open the app without forcing setup; restored users with messages no longer see the setup wizard. This patch version also makes the update visible in sideloading stores that compare the app version rather than the build number. Sign the app and widget with App Groups and install over the existing app without uninstalling. Signed-device verification is pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.0.1-b119/Widget-for-Messages-Sideloaded-iOS-iPadOS-119-unsigned.ipa",
+          "size": 45379679,
+          "minOSVersion": "18.4"
+        },
+        {
           "version": "2.0",
           "buildVersion": "118",
           "date": "2026-11-30",
