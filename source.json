@@ -97,6 +97,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.14",
+          "buildVersion": "16",
+          "date": "2026-11-30",
+          "localizedDescription": "Adapts the main screen and status cards to iPhone Duo fold and unfold sizes and supports all iPhone orientations. Built with the iOS 27.2 SDK. Includes the existing quiet notification, dismissal Shortcut action, backup import, and widget features. The unsigned build skips the legacy Siri permission request because an unsigned signer may lack the Siri entitlement. iPhone Duo and signed-device testing are pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/automation-control-2.14-b16/Automation-Control-2.14-b16-unsigned.ipa",
+          "size": 28494341,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.13",
           "buildVersion": "14",
           "date": "2026-11-22",
