@@ -10,7 +10,7 @@ On Apple Vision Pro, add this source URL:
 
 `https://raw.githubusercontent.com/iBanks3/iBanks-Sideload-Apps/main/visionos-source.json`
 
-The iPhone/iPad catalog lists **Widget for Messages Sideloaded 2.0.1 (build 119)**, **Shortcuts Time Machine 1.0 (build 51)**, and **Automation Control 2.13 (build 14)**. The Vision Pro catalog lists **Widget for Messages Sideloaded 2.0 (build 115)**. See the [Widget for Messages guide](https://ibanks.craft.me/Es3CS1kds2eyE6), [Shortcuts Time Machine guide](https://ibanks.craft.me/fyLKg0ThsOoT5z), and [Automation Control guide](https://ibanks.craft.me/6kbyyNVhWXjawv) for app details. Read [Sideloading and data protection](SIDELOADING.md) before replacing an existing installation; it links the [sideloading tools comparison](https://ibanks.craft.me/tsVhkxyAO5ZyQM).
+The iPhone/iPad catalog lists **Widget for Messages Sideloaded 2.0.2 (build 120)**, **Shortcuts Time Machine 1.0 (build 51)**, and **Automation Control 2.13 (build 14)**. The Vision Pro catalog lists **Widget for Messages Sideloaded 2.0.2 (build 120)**. See the [Widget for Messages guide](https://ibanks.craft.me/Es3CS1kds2eyE6), [Shortcuts Time Machine guide](https://ibanks.craft.me/fyLKg0ThsOoT5z), and [Automation Control guide](https://ibanks.craft.me/6kbyyNVhWXjawv) for app details. Read [Sideloading and data protection](SIDELOADING.md) before replacing an existing installation; it links the [sideloading tools comparison](https://ibanks.craft.me/tsVhkxyAO5ZyQM).
 
 These IPAs are unsigned. Your sideloading app signs the package for your device. Preserve the app's bundle ID when updating, and back up app data before changing signing identity or uninstalling an existing installation. The repository stores app packages and version history; it does not store your messages, shortcuts, or app data.
 
@@ -22,4 +22,4 @@ These IPAs are unsigned. Your sideloading app signs the package for your device.
 4. Add a new entry **at the start** of that app's `versions` array in the appropriate catalog (`source.json` for iPhone/iPad or `visionos-source.json` for Vision Pro), with the exact version, build, date, byte size, URL, minimum OS version, and user-facing release notes.
 5. Check the public IPA URL and source JSON from an unsigned request, then test the source in FlareStore.
 
-Mac ZIP packages, when available, are shown on GitHub releases.
+The [Widget for Messages Sideloaded Mac build 120 ZIP](https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.0.2-b120) is shown on its GitHub release with installation and release notes. Mac ZIP packages do not appear in the FlareStore catalogs.

@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.0.2",
+          "buildVersion": "120",
+          "date": "2026-11-30",
+          "localizedDescription": "Fixes blank widgets with FlareStore signing by letting the widget read the containing app provisioning profile when its extension has none. Also keeps restored users with existing messages out of setup, and empty widgets open the app normally. Sign both app and widget with App Groups and install over the existing app without uninstalling. Data stays on your Vision Pro. Signed-device verification is pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.0.2-b120/Widget-for-Messages-Sideloaded-visionOS-120-unsigned.ipa",
+          "size": 17342658,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.0",
           "buildVersion": "115",
           "date": "2026-11-18",
