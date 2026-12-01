@@ -97,6 +97,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.15",
+          "buildVersion": "17",
+          "date": "2026-11-30",
+          "localizedDescription": "Replaces the automatic sidebar with full-width navigation on iPhone Duo. Uses compact adaptive grid cards and removes nested grid scrolling. Device build passed; device testing pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/automation-control-2.15-b17/Automation-Control-2.15-b17-unsigned.ipa",
+          "size": 28486802,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.14",
           "buildVersion": "16",
           "date": "2026-11-30",
