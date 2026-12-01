@@ -97,6 +97,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.16",
+          "buildVersion": "18",
+          "date": "2026-11-30",
+          "localizedDescription": "Tightens grid spacing and reduces card height. Last-change text wraps within padded card bounds on both Duo displays. Device build passed; device visual testing pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/automation-control-2.16-b18/Automation-Control-2.16-b18-unsigned.ipa",
+          "size": 28496334,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.15",
           "buildVersion": "17",
           "date": "2026-11-30",
