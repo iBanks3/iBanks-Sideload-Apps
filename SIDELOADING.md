@@ -17,7 +17,7 @@ The source shows available apps, release notes, and updates. The IPAs are unsign
 - Export or sync important data before changing how the app is signed or uninstalling it.
 - **Automation Control:** export its `.ctrl` backup to Files outside the app and verify the file is available before removing an App Store or TestFlight installation. See the [Automation Control guide](https://ibanks.craft.me/6kbyyNVhWXjawv). Build 12's backup import fix has not yet been verified on a physical device, so retain the original backup.
 - **Shortcuts Time Machine:** verify your Shortcut backups are available outside the app before changing signing identities or uninstalling.
-- **Widget for Messages:** preserve your setup and companion Shortcut. Widget registration and Apple service access can vary with signing.
+- **Widget for Messages:** preserve your setup and companion Shortcut. Its message database is local to your device; the app and widget use a local App Group to share it, not iCloud. After transferring to a new iPhone, sign both the app and widget extension with App Groups and install the update over the existing app. Do not uninstall first, because the app's private database may be the only remaining copy.
 
 Installing an update over an existing sideloaded app with the same bundle ID may preserve local data, but a different signing team or an uninstall can change that outcome. The source and IPA downloads do not carry your personal app data.
 
