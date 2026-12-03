@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.5",
+          "buildVersion": "6",
+          "date": "2026-12-03",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.5-b6/DuoAmbientClock-0.1.5-b6-unsigned.ipa",
+          "size": 373184,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Keeps the camera session through brief foreground display handoffs. Tent mode still needs a device retest."
+        },
+        {
           "version": "0.1.4",
           "buildVersion": "5",
           "date": "2026-12-03",
