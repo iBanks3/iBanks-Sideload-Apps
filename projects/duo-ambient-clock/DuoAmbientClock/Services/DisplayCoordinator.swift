@@ -11,13 +11,21 @@ final class DisplayCoordinator {
     var thermalState = ProcessInfo.processInfo.thermalState
     var hingeDescription = "Hinge data unavailable"
     var hasHinge = false
+    var hingeIsOpen = false
+    private(set) var experimentScreenID: ObjectIdentifier?
 
     let camera = CameraSessionManager()
 
     var thermallyLimited: Bool { thermalState == .serious || thermalState == .critical }
     var critical: Bool { thermalState == .critical }
 
+    func startExperiment(on screen: UIScreen) {
+        experimentScreenID = ObjectIdentifier(screen)
+        mode = .experiment
+    }
+
     func leaveExperiment() {
+        experimentScreenID = nil
         mode = .clock
         accessoryAvailable = false
     }

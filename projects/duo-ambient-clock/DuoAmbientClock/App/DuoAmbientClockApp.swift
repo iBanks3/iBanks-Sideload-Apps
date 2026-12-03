@@ -19,11 +19,18 @@ struct DeskView: View {
     @State private var showingSettings = false
     @State private var showingCameraExplanation = false
     @State private var cameraRetry = 0
+    @State private var showsControls = true
     @Environment(\.scenePhase) private var scenePhase
 
     private var active: Bool { scenePhase == .active }
+    private var showsExperimentLighting: Bool {
+        display.mode == .experiment && display.hingeIsOpen &&
+            screen.map(ObjectIdentifier.init) == display.experimentScreenID &&
+            display.experimentScreenID != nil
+    }
+
     private var captureRequested: Bool {
-        active && display.mode == .experiment && !showingSettings && !display.critical
+        active && showsExperimentLighting && !showingSettings && !display.critical
     }
 
     private struct CameraRequest: Equatable {
@@ -40,7 +47,7 @@ struct DeskView: View {
     private var powerRequest: PowerRequest {
         let settings = store.value.display
         let presenting = active && !showingSettings && !display.critical
-        let brightness = presenting && display.mode != .clock && settings.adjustsScreenBrightness
+        let brightness = presenting && (display.mode == .lighting || showsExperimentLighting) && settings.adjustsScreenBrightness
             ? CGFloat(min(settings.screenBrightness, display.thermallyLimited ? 0.30 : 1))
             : nil
         return PowerRequest(awake: presenting && settings.keepAwake,
@@ -61,14 +68,24 @@ struct DeskView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .background(SceneScreenReader(screen: $screen))
-        .overlay(alignment: .bottomTrailing) { controls.padding(16) }
+        .contentShape(Rectangle())
+        .onTapGesture { showsControls.toggle() }
+        .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
+            showsControls.toggle()
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if showsControls { controls.padding(16) }
+        }
         .statusBarHidden()
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, display: display)
         }
         .confirmationDialog("Enable the dual-display experiment?", isPresented: $showingCameraExplanation,
                             titleVisibility: .visible) {
-            Button("Continue with Camera") { display.mode = .experiment }
+            Button("Continue with Camera") {
+                guard display.hingeIsOpen, let screen else { return }
+                display.startExperiment(on: screen)
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Apple’s outer-display accessory needs an active camera session. The front camera is used locally and frames are never recorded, saved, sent, or analyzed.")
@@ -115,19 +132,25 @@ struct DeskView: View {
 
     @available(iOS 27.1, *)
     private var experiment: some View {
-        lighting
+        ZStack {
+            if showsExperimentLighting {
+                lighting
+            } else {
+                ClockView(settings: store.value.clock, isActive: active)
+            }
+        }
             .overlay(alignment: .topLeading) {
                 // Retain the same preview connection during both A/B configurations.
                 CameraPreviewView(session: display.camera.session)
                     .frame(width: 100, height: 100)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .opacity(store.value.display.showsPreview && display.cameraStatus == .running ? 1 : 0)
+                    .opacity(showsExperimentLighting && store.value.display.showsPreview && display.cameraStatus == .running ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .padding(16)
             }
             .overlay(alignment: .bottomLeading) {
-                if display.cameraStatus != .running || !display.accessoryAvailable {
+                if showsControls && showsExperimentLighting && (display.cameraStatus != .running || !display.accessoryAvailable) {
                     Text(display.critical ? "Camera paused due to temperature"
                          : display.cameraStatus == .running ? "Outer clock unavailable" : display.cameraStatus.label)
                         .font(.caption)
@@ -138,11 +161,16 @@ struct DeskView: View {
                 }
             }
             .sceneAccessory {
-                CameraCaptureAccessory(isEnabled: Binding(
-                    get: { captureRequested && display.cameraStatus == .running },
-                    set: { enabled in if !enabled { display.leaveExperiment() } }
-                )) {
+                CameraCaptureAccessory(isEnabled: .constant(captureRequested && display.cameraStatus == .running)) {
                     ClockView(settings: store.value.clock, isActive: active)
+                        .contentShape(Rectangle())
+                        .onTapGesture { showsControls.toggle() }
+                        .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
+                            showsControls.toggle()
+                        }
+                        .overlay(alignment: .bottomTrailing) {
+                            if showsControls { controls.padding(16) }
+                        }
                 }
                 .onAvailabilityChange { available in
                     display.accessoryAvailable = available
@@ -162,7 +190,7 @@ struct DeskView: View {
                 Menu {
                     Button("Clock", systemImage: "clock") { display.mode = .clock }
                     Button("Ambient Lighting", systemImage: "lightbulb") { display.mode = .lighting }
-                    if #available(iOS 27.1, *), display.hasHinge {
+                    if #available(iOS 27.1, *), display.hingeIsOpen, screen != nil {
                         Button("Dual-Display Experiment", systemImage: "rectangle.on.rectangle") {
                             showingCameraExplanation = true
                         }
@@ -217,9 +245,12 @@ private struct HingeObserver: ViewModifier {
                 }
                 display.hasHinge = true
                 display.hingeDescription = "\(hinge.status) · \(Int(hinge.angle.degrees.rounded()))°"
-                if hinge.status == .closed ||
-                    (stopWhenFlat && hinge.status == .fullyOpen && display.mode == .experiment) {
-                    if display.mode == .experiment { display.leaveExperiment() }
+                display.hingeIsOpen = hinge.status == .partiallyOpen || hinge.status == .fullyOpen
+                if !display.hingeIsOpen {
+                    display.accessoryAvailable = false
+                }
+                if stopWhenFlat && hinge.status == .fullyOpen && display.mode == .experiment {
+                    display.leaveExperiment()
                 }
             }
         } else {
