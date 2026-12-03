@@ -12,6 +12,8 @@ On Apple Vision Pro, add this source URL:
 
 The iPhone/iPad catalog lists **Widget for Messages Sideloaded 2.1 (build 121)**, **Shortcuts Time Machine 1.0 (build 51)**, and **Automation Control 2.16 (build 18)**. The Vision Pro catalog lists **Widget for Messages Sideloaded 2.1 (build 121)**. See the [Widget for Messages guide](https://ibanks.craft.me/Es3CS1kds2eyE6), [Shortcuts Time Machine guide](https://ibanks.craft.me/fyLKg0ThsOoT5z), and [Automation Control guide](https://ibanks.craft.me/6kbyyNVhWXjawv) for app details. Read [Sideloading and data protection](SIDELOADING.md) before replacing an existing installation; it links the [sideloading tools comparison](https://ibanks.craft.me/tsVhkxyAO5ZyQM).
 
+Widget for Messages 2.1 adds optional private [Settings Sync setup](docs/widget-for-messages-settings-sync.md) for conversation options. Message content remains on each device. Physical-device sync verification is pending.
+
 These IPAs are unsigned. Your sideloading app signs the package for your device. Preserve the app's bundle ID when updating, and back up app data before changing signing identity or uninstalling an existing installation. The repository stores app packages and version history; it does not store your messages, shortcuts, or app data.
 
 ## Publishing updates
