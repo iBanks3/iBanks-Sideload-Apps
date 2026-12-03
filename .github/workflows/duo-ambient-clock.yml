@@ -47,3 +47,26 @@ jobs:
           name: DuoAmbientClock-unsigned-IPA
           path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.0-b1-unsigned.ipa
           if-no-files-found: error
+
+  prerelease:
+    if: github.ref == 'refs/heads/duo-ambient-clock-preview'
+    needs: xcode
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DuoAmbientClock-unsigned-IPA
+      - name: Publish unsigned device preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view duo-ambient-clock-0.1.0-b1 >/dev/null 2>&1; then
+            exit 0
+          fi
+          gh release create duo-ambient-clock-0.1.0-b1 DuoAmbientClock-0.1.0-b1-unsigned.ipa \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title 'Duo Ambient Clock 0.1.0 preview (build 1)' \
+            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Simultaneous operation and camera behavior still need physical-device verification.'
