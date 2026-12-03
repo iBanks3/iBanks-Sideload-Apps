@@ -31,6 +31,7 @@ struct DeskView: View {
         var id: Self { self }
     }
     @State private var cameraRetry = 0
+    @State private var allowsInactiveHandoff = true
     @State private var showsControls = true
     @Environment(\.scenePhase) private var scenePhase
 
@@ -42,8 +43,15 @@ struct DeskView: View {
     }
 
     private var captureRequested: Bool {
-        active && display.mode == .experiment && display.viewSide != .outer &&
-            display.hingePose != .closed && !showingSettings && cameraSetup == nil && !display.critical
+        guard display.mode == .experiment, display.viewSide != .outer,
+              display.hingePose != .closed, !showingSettings, cameraSetup == nil,
+              !display.critical else { return false }
+        if active { return true }
+
+        // Keep an already-started session through brief foreground scene handoffs.
+        guard scenePhase == .inactive, allowsInactiveHandoff else { return false }
+        return display.cameraStatus == .starting || display.cameraStatus == .running
+            || display.cameraStatus == .interrupted
     }
 
     private struct CameraRequest: Equatable {
@@ -59,7 +67,7 @@ struct DeskView: View {
 
     private var powerRequest: PowerRequest {
         let settings = store.value.display
-        let presenting = active && !showingSettings && !display.critical
+        let presenting = (active || captureRequested) && !showingSettings && !display.critical
         let brightness = presenting && (display.mode == .lighting || showsExperimentLighting) && settings.adjustsScreenBrightness
             ? CGFloat(min(settings.screenBrightness, display.thermallyLimited ? 0.30 : 1))
             : nil
@@ -105,7 +113,24 @@ struct DeskView: View {
             if side == .outer { display.accessoryAvailable = false }
             updateAutomaticFoldMode()
         }
-        .onChange(of: active) { _, _ in updateAutomaticFoldMode() }
+        .onChange(of: active) { _, isActive in
+            if isActive {
+                allowsInactiveHandoff = true
+                if display.cameraStatus == .interrupted || display.cameraStatus == .failed {
+                    cameraRetry += 1
+                }
+            }
+            updateAutomaticFoldMode()
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .inactive else { return }
+            do {
+                try await Task.sleep(for: .seconds(2))
+                allowsInactiveHandoff = false
+            } catch {
+                // A new phase superseded this timeout.
+            }
+        }
         .onChange(of: showingSettings) { _, _ in updateAutomaticFoldMode() }
         .onChange(of: powerRequest, initial: true) { _, request in
             power.update(keepAwake: request.awake, target: screen, brightness: request.brightness)
@@ -127,14 +152,18 @@ struct DeskView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.interruptionEndedNotification,
                                                          object: display.camera.session)) { _ in
-            if captureRequested { cameraRetry += 1 }
+            if active && captureRequested { cameraRetry += 1 }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification,
                                                          object: display.camera.session)) { notification in
             guard captureRequested else { return }
             let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
             if error?.code == .mediaServicesWereReset {
-                cameraRetry += 1
+                if active {
+                    cameraRetry += 1
+                } else {
+                    display.cameraStatus = .interrupted
+                }
             } else {
                 display.cameraStatus = .failed
             }
@@ -178,7 +207,7 @@ struct DeskView: View {
                 }
             }
             .sceneAccessory {
-                CameraCaptureAccessory(isEnabled: .constant(captureRequested && display.cameraStatus == .running)) {
+                CameraCaptureAccessory(isEnabled: .constant(captureRequested)) {
                     ClockView(settings: store.value.clock, isActive: active)
                         .contentShape(Rectangle())
                         .onTapGesture { showsControls.toggle() }

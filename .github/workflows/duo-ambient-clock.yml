@@ -40,12 +40,12 @@ jobs:
           mkdir -p build/package/Payload
           cp -R build/device/Build/Products/Release-iphoneos/DuoAmbientClock.app build/package/Payload/
           cd build/package
-          zip -qr ../DuoAmbientClock-0.1.4-b5-unsigned.ipa Payload
-          unzip -t ../DuoAmbientClock-0.1.4-b5-unsigned.ipa
+          zip -qr ../DuoAmbientClock-0.1.5-b6-unsigned.ipa Payload
+          unzip -t ../DuoAmbientClock-0.1.5-b6-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: DuoAmbientClock-unsigned-IPA
-          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.4-b5-unsigned.ipa
+          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.5-b6-unsigned.ipa
           if-no-files-found: error
 
   prerelease:
@@ -63,10 +63,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view duo-ambient-clock-0.1.4-b5 >/dev/null 2>&1; then
+          if gh release view duo-ambient-clock-0.1.5-b6 >/dev/null 2>&1; then
             exit 0
           fi
-          gh release create duo-ambient-clock-0.1.4-b5 DuoAmbientClock-0.1.4-b5-unsigned.ipa \
+          gh release create duo-ambient-clock-0.1.5-b6 DuoAmbientClock-0.1.5-b6-unsigned.ipa \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title 'Duo Ambient Clock 0.1.4 preview (build 5)' \
-            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Uses camera direction to identify the inner and outer displays, adds a hinge-angle fallback, and makes automatic fold setup accessible from either screen. Hardware retest required.'
+            --title 'Duo Ambient Clock 0.1.5 preview (build 6)' \
+            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Keeps an existing camera session through a brief inactive foreground display handoff and retries recovery when the scene is active. Tabletop behavior still needs a hardware retest.'
