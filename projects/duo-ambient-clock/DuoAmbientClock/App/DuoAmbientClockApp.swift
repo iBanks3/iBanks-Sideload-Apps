@@ -36,15 +36,14 @@ struct DeskView: View {
 
     private var active: Bool { scenePhase == .active }
     private var showsExperimentLighting: Bool {
-        guard display.mode == .experiment, display.hingeIsOpen else { return false }
-        // Keep the lighting mounted on the open scene as the system changes its geometry.
-        // The closed-hinge fallback displays the clock when iOS moves the scene outside.
-        return true
+        guard display.mode == .experiment, display.viewSide != .outer,
+              display.hingePose != .closed else { return false }
+        return display.viewSide == .inner || display.accessoryAvailable
     }
 
     private var captureRequested: Bool {
-        active && display.mode == .experiment && display.hingeIsOpen &&
-            !showingSettings && cameraSetup == nil && !display.critical
+        active && display.mode == .experiment && display.viewSide != .outer &&
+            display.hingePose != .closed && !showingSettings && cameraSetup == nil && !display.critical
     }
 
     private struct CameraRequest: Equatable {
@@ -81,7 +80,7 @@ struct DeskView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
-        .background(SceneScreenReader(screen: $screen))
+        .background(SceneScreenReader(screen: $screen, side: $display.viewSide))
         .contentShape(Rectangle())
         .onTapGesture { showsControls.toggle() }
         .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
@@ -100,6 +99,10 @@ struct DeskView: View {
         .modifier(HingeObserver(display: display, stopWhenFlat: store.value.display.stopWhenFlat))
         .onChange(of: display.hingePose, initial: true) { _, pose in
             if pose != .folded { pausedUntilNextFold = false }
+            updateAutomaticFoldMode()
+        }
+        .onChange(of: display.viewSide) { _, side in
+            if side == .outer { display.accessoryAvailable = false }
             updateAutomaticFoldMode()
         }
         .onChange(of: active) { _, _ in updateAutomaticFoldMode() }
@@ -207,7 +210,7 @@ struct DeskView: View {
                 Menu {
                     Button("Clock", systemImage: "clock") { display.mode = .clock }
                     Button("Ambient Lighting", systemImage: "lightbulb") { display.mode = .lighting }
-                    if #available(iOS 27.1, *), display.hingePose == .closed {
+                    if #available(iOS 27.1, *), display.hasHinge || display.viewSide != .unknown {
                         if automaticFoldMode {
                             Button("Disable Automatic Fold Mode", systemImage: "xmark") {
                                 automaticFoldMode = false
@@ -313,10 +316,14 @@ struct DeskView: View {
                 || AVCaptureDevice.authorizationStatus(for: .video) != .authorized) {
                 openCameraSetup(.automatic)
             }
-        } else if display.hingePose == .folded && !pausedUntilNextFold && display.mode != .experiment
-            && (cameraApprovedThisLaunch || skipCameraExplanation)
-            && AVCaptureDevice.authorizationStatus(for: .video) == .authorized {
-            display.startExperiment()
+        } else if display.hingePose == .folded && display.viewSide != .outer
+            && !pausedUntilNextFold && display.mode != .experiment {
+            if (cameraApprovedThisLaunch || skipCameraExplanation)
+                && AVCaptureDevice.authorizationStatus(for: .video) == .authorized {
+                display.startExperiment()
+            } else if !offeredAutomaticSetup {
+                openCameraSetup(.automatic)
+            }
         }
     }
 
@@ -356,16 +363,19 @@ private struct HingeObserver: ViewModifier {
                 }
                 display.hasHinge = true
                 display.hingeDescription = "\(hinge.status) · \(Int(hinge.angle.degrees.rounded()))°"
+                let angle = hinge.angle.degrees
+                let bent = angle.isFinite && angle > 5 && angle < 165
                 switch hinge.status {
                 case .closed: display.hingePose = .closed
                 case .partiallyOpen: display.hingePose = .folded
-                case .fullyOpen: display.hingePose = .flat
-                default: display.hingePose = .unknown
+                case .fullyOpen: display.hingePose = bent ? .folded : .flat
+                default:
+                    if bent { display.hingePose = .folded }
                 }
-                if !display.hingeIsOpen {
+                if display.hingePose == .closed {
                     display.accessoryAvailable = false
                 }
-                if stopWhenFlat && hinge.status == .fullyOpen && display.mode == .experiment {
+                if stopWhenFlat && display.hingePose == .flat && display.mode == .experiment {
                     display.leaveExperiment()
                 }
             }

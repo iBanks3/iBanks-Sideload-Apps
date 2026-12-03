@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 import UIKit
 
@@ -11,6 +12,9 @@ final class DisplayCoordinator {
     var thermalState = ProcessInfo.processInfo.thermalState
     var hingeDescription = "Hinge data unavailable"
     var hasHinge = false
+    var viewSide: ViewSide = .unknown
+
+    enum ViewSide: String { case unknown, inner, outer }
     enum HingePose { case unknown, closed, folded, flat }
     var hingePose: HingePose = .unknown
 
@@ -67,6 +71,7 @@ final class PresentationPower {
 
 struct SceneScreenReader: UIViewRepresentable {
     @Binding var screen: UIScreen?
+    @Binding var side: DisplayCoordinator.ViewSide
 
     func makeUIView(context: Context) -> Reader { Reader() }
 
@@ -74,15 +79,39 @@ struct SceneScreenReader: UIViewRepresentable {
         view.onScreenChange = { next in
             if screen !== next { screen = next }
         }
+        view.onSideChange = { next in
+            if side != next { side = next }
+        }
         view.reportScreen()
     }
 
     final class Reader: UIView {
         var onScreenChange: ((UIScreen?) -> Void)?
 
+        var onSideChange: ((DisplayCoordinator.ViewSide) -> Void)?
+        private var directionCoordinator: AnyObject?
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             reportScreen()
+            if #available(iOS 27.1, *), window != nil, directionCoordinator == nil {
+                observeCameraDirections()
+            }
+        }
+
+        @available(iOS 27.1, *)
+        private func observeCameraDirections() {
+            directionCoordinator = AVCaptureDeviceDirectionCoordinator(
+                view: self,
+                deviceTypes: [.builtInInnerUltraWideCamera, .builtInOuterUltraWideCamera]
+            ) { [weak self] directions in
+                let forward = directions.forwardFacingDeviceDescriptors
+                if forward.contains(where: { $0.deviceType == .builtInOuterUltraWideCamera }) {
+                    self?.onSideChange?(.outer)
+                } else if forward.contains(where: { $0.deviceType == .builtInInnerUltraWideCamera }) {
+                    self?.onSideChange?(.inner)
+                }
+            }
         }
 
         override func layoutSubviews() {

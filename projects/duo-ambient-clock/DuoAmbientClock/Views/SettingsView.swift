@@ -64,6 +64,7 @@ struct SettingsView: View {
                         Toggle("Exit experiment when fully opened", isOn: $store.value.display.stopWhenFlat)
                     }
                     LabeledContent("Hinge", value: display.hingeDescription)
+                    LabeledContent("Main display", value: display.viewSide.rawValue.capitalized)
                     LabeledContent("Camera", value: display.cameraStatus.label)
                     LabeledContent("Outer clock", value: display.accessoryAvailable ? "System reports available" : "Unavailable")
                 } header: {
