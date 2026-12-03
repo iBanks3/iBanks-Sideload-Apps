@@ -1,0 +1,118 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 77;
+    objects = {
+        DA0000000000000000000001 = {
+            isa = PBXProject;
+            buildConfigurationList = DA0000000000000000000010;
+            developmentRegion = en;
+            knownRegions = (en, Base);
+            mainGroup = DA0000000000000000000002;
+            productRefGroup = DA0000000000000000000003;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (DA0000000000000000000005);
+            preferredProjectObjectVersion = 77;
+        };
+        DA0000000000000000000002 = {
+            isa = PBXGroup;
+            children = (DA0000000000000000000004, DA0000000000000000000003);
+            sourceTree = "<group>";
+        };
+        DA0000000000000000000003 = {
+            isa = PBXGroup;
+            children = (DA0000000000000000000006);
+            name = Products;
+            sourceTree = "<group>";
+        };
+        DA0000000000000000000004 = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = DuoAmbientClock;
+            sourceTree = "<group>";
+        };
+        DA0000000000000000000005 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = DA0000000000000000000011;
+            buildPhases = (DA0000000000000000000007, DA0000000000000000000008, DA0000000000000000000009);
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (DA0000000000000000000004);
+            name = DuoAmbientClock;
+            productName = DuoAmbientClock;
+            productReference = DA0000000000000000000006;
+            productType = "com.apple.product-type.application";
+        };
+        DA0000000000000000000006 = {
+            isa = PBXFileReference;
+            explicitFileType = wrapper.application;
+            path = DuoAmbientClock.app;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+        DA0000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        DA0000000000000000000008 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        DA0000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        DA0000000000000000000010 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (DA0000000000000000000012, DA0000000000000000000013);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        DA0000000000000000000011 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (DA0000000000000000000014, DA0000000000000000000015);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        DA0000000000000000000012 = {
+            isa = XCBuildConfiguration;
+            buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; };
+            name = Debug;
+        };
+        DA0000000000000000000013 = {
+            isa = XCBuildConfiguration;
+            buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule; };
+            name = Release;
+        };
+        DA0000000000000000000014 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_CFBundleDisplayName = "Duo Ambient Clock";
+                INFOPLIST_KEY_NSCameraUsageDescription = "The front camera enables the experimental outer-display clock on iPhone Duo. Camera frames are never recorded, saved, shared, or analyzed.";
+                INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+                INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+                INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+                MARKETING_VERSION = 0.1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.iBanks.DuoAmbientClock;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Debug;
+        };
+        DA0000000000000000000015 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_CFBundleDisplayName = "Duo Ambient Clock";
+                INFOPLIST_KEY_NSCameraUsageDescription = "The front camera enables the experimental outer-display clock on iPhone Duo. Camera frames are never recorded, saved, shared, or analyzed.";
+                INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+                INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+                INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+                MARKETING_VERSION = 0.1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.iBanks.DuoAmbientClock;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Release;
+        };
+    };
+    rootObject = DA0000000000000000000001;
+}

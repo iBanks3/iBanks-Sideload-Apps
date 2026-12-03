@@ -1,0 +1,49 @@
+name: Duo Ambient Clock build
+
+on:
+  push:
+    branches: [duo-ambient-clock-preview, main]
+    paths:
+      - 'projects/duo-ambient-clock/**'
+      - '.github/workflows/duo-ambient-clock.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  xcode:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: projects/duo-ambient-clock
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify SDK and public declarations
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+          grep -nE 'struct CameraCaptureAccessory|func onHingeChange' \
+            "$sdk/System/Library/Frameworks/SwiftUI.framework/Modules/SwiftUI.swiftmodule/arm64e-apple-ios.swiftinterface" \
+            "$sdk/System/Library/Frameworks/SwiftUICore.framework/Modules/SwiftUICore.swiftmodule/arm64e-apple-ios.swiftinterface" 2>/dev/null || true
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild -project DuoAmbientClock.xcodeproj -scheme DuoAmbientClock \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Build and package unsigned iPhone IPA
+        run: |
+          xcodebuild -project DuoAmbientClock.xcodeproj -scheme DuoAmbientClock \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
+          mkdir -p build/package/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/DuoAmbientClock.app build/package/Payload/
+          cd build/package
+          zip -qr ../DuoAmbientClock-0.1.0-b1-unsigned.ipa Payload
+          unzip -t ../DuoAmbientClock-0.1.0-b1-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DuoAmbientClock-unsigned-IPA
+          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.0-b1-unsigned.ipa
+          if-no-files-found: error

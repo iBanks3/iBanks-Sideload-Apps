@@ -1,0 +1,134 @@
+import SwiftUI
+
+struct RGB: Codable, Equatable {
+    var red: Double
+    var green: Double
+    var blue: Double
+
+    var color: Color { Color(red: red, green: green, blue: blue) }
+
+    init(_ red: Double, _ green: Double, _ blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    init?(_ color: Color) {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
+        self.init(Double(red), Double(green), Double(blue))
+    }
+
+    func mixed(with other: RGB, fraction: Double) -> RGB {
+        RGB(red + (other.red - red) * fraction,
+            green + (other.green - green) * fraction,
+            blue + (other.blue - blue) * fraction)
+    }
+}
+
+enum ClockStyle: String, CaseIterable, Codable {
+    case rounded = "Rounded", monospaced = "Monospaced", serif = "Serif"
+
+    var design: Font.Design {
+        switch self {
+        case .rounded: .rounded
+        case .monospaced: .monospaced
+        case .serif: .serif
+        }
+    }
+}
+
+enum ClockWeight: String, CaseIterable, Codable {
+    case light = "Light", regular = "Regular", bold = "Bold"
+
+    var fontWeight: Font.Weight {
+        switch self {
+        case .light: .light
+        case .regular: .regular
+        case .bold: .bold
+        }
+    }
+}
+
+struct ClockSettings: Codable {
+    var uses24Hour = false
+    var showsSeconds = false
+    var showsDate = true
+    var color = RGB(1, 0.78, 0.44)
+    var style = ClockStyle.rounded
+    var weight = ClockWeight.light
+    var size = 112.0
+    var animatesDigits = false
+    var shiftsPosition = true
+}
+
+enum LightingMode: String, CaseIterable, Codable {
+    case solid = "Solid Color", cycle = "Color Cycle", breathing = "Breathing"
+    case gradient = "Gradient", rainbow = "Rainbow", warm = "Warm Light"
+
+    var isAnimated: Bool { self == .cycle || self == .breathing || self == .rainbow }
+}
+
+enum GradientDirection: String, CaseIterable, Codable {
+    case horizontal = "Horizontal", vertical = "Vertical", diagonal = "Diagonal"
+
+    var points: (UnitPoint, UnitPoint) {
+        switch self {
+        case .horizontal: (.leading, .trailing)
+        case .vertical: (.top, .bottom)
+        case .diagonal: (.topLeading, .bottomTrailing)
+        }
+    }
+}
+
+struct LightingSettings: Codable {
+    var mode = LightingMode.solid
+    var primary = RGB(1, 0.34, 0.12)
+    var secondary = RGB(0.32, 0.16, 1)
+    var intensity = 0.65
+    var speed = 0.65
+    var smoothness = 1.0
+    var direction = GradientDirection.diagonal
+}
+
+struct LightingPreset: Identifiable, Codable {
+    var id = UUID()
+    var name: String
+    var lighting: LightingSettings
+}
+
+struct DisplaySettings: Codable {
+    var showsPreview = true
+    var keepAwake = true
+    var stopWhenFlat = false
+    var adjustsScreenBrightness = false
+    var screenBrightness = 0.65
+}
+
+struct Settings: Codable {
+    var clock = ClockSettings()
+    var lighting = LightingSettings()
+    var display = DisplaySettings()
+    var presets: [LightingPreset] = []
+}
+
+@MainActor @Observable
+final class SettingsStore {
+    private static let key = "duoAmbientClock.settings.v1"
+
+    var value: Settings {
+        didSet {
+            if let data = try? JSONEncoder().encode(value) {
+                UserDefaults.standard.set(data, forKey: Self.key)
+            }
+        }
+    }
+
+    init() {
+        value = UserDefaults.standard.data(forKey: Self.key)
+            .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+    }
+}
