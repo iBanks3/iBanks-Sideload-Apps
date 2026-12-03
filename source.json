@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.4",
+          "buildVersion": "5",
+          "date": "2026-12-03",
+          "localizedDescription": "Uses camera direction to distinguish the inner and outer displays, adds a hinge-angle fallback for automatic fold activation, and makes fold setup accessible while open or closed. Rotation and fold behavior need a hardware retest.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.4-b5/DuoAmbientClock-0.1.4-b5-unsigned.ipa",
+          "size": 368751,
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "0.1.3",
           "buildVersion": "4",
           "date": "2026-12-03",
