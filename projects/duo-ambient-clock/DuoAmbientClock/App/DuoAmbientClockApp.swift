@@ -360,7 +360,7 @@ private struct HingeObserver: ViewModifier {
                 case .closed: display.hingePose = .closed
                 case .partiallyOpen: display.hingePose = .folded
                 case .fullyOpen: display.hingePose = .flat
-                @unknown default: break
+                default: display.hingePose = .unknown
                 }
                 if !display.hingeIsOpen {
                     display.accessoryAvailable = false
