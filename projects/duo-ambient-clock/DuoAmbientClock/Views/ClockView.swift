@@ -30,18 +30,22 @@ struct ClockView: View {
                                CGSize(width: -4, height: -4), CGSize(width: -4, height: 4),
                                CGSize(width: 4, height: 4)]
         return VStack(spacing: 4) {
-            Text(time)
-                .font(.system(size: settings.size, weight: settings.weight.fontWeight, design: settings.style.design))
-                .monospacedDigit()
-                .contentTransition(settings.animatesDigits && !reduceMotion ? .numericText() : .identity)
-                .animation(settings.animatesDigits && !reduceMotion ? .easeOut(duration: 0.20) : nil, value: time)
-                .accessibilityLabel(settings.uses24Hour ? time : "\(time) \(period)")
-            if !settings.uses24Hour {
-                Text(period).font(.title3.weight(.medium)).accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(time)
+                    .font(.system(size: settings.size, weight: settings.weight.fontWeight, design: settings.style.design))
+                    .monospacedDigit()
+                    .contentTransition(settings.animatesDigits && !reduceMotion ? .numericText() : .identity)
+                    .animation(settings.animatesDigits && !reduceMotion ? .easeOut(duration: 0.20) : nil, value: time)
+                if !settings.uses24Hour {
+                    Text(period)
+                        .font(.system(size: max(16, settings.size * 0.27), weight: .medium))
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(settings.uses24Hour ? time : "\(time) \(period)")
             if settings.showsDate {
                 Text(date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-                    .font(.callout)
+                    .font(.system(size: max(20, settings.size * 0.25), weight: .medium))
             }
         }
         .lineLimit(1)

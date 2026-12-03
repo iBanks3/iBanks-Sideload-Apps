@@ -24,3 +24,10 @@ All runtime tests are pending until executed. Record the build, iOS version, dev
 - [ ] Verify actual brightness on the inner screen, app-managed brightness restoration on exit/background, and respect for a manual brightness change. Verify that the system idle timer resumes after leaving foreground presentation.
 - [ ] Measure animated lighting and stationary capture with Instruments. Run on battery and charging for 30 minutes. Record temperature and battery drain. Observe animation and capture policy if the system enters elevated thermal states. Do not deliberately overheat the device.
 - [ ] Re-sign an unsigned IPA using the intended sideloading tool. Install and repeat trials A/B before describing dual-display support as proven or releasing the IPA as stable.
+
+## Automatic fold and clock layout
+
+- [ ] On the closed outer display, choose **Set Up Automatic Fold Mode**. Continue through the explanation and iOS permission request. Partially fold the device and verify lighting and clock start without touching another control.
+- [ ] Deny permission and confirm the camera stays off. Approve with **Don’t show again** selected, close and relaunch the app, and verify the explanation is skipped and a partial fold starts the mode. With the toggle off, verify the app explains camera access on the outer display on the next launch.
+- [ ] Exit the mode while partially folded. Verify it stays off until the hinge changes away from partially folded and back. Disable automatic mode on the outer display and test the manual mode.
+- [ ] Check that AM/PM is alongside the clock, the date is readable, and the 24-hour clock omits AM/PM. Check landscape, portrait, and seconds on the smaller screen.

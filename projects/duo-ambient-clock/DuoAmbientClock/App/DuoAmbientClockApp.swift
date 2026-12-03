@@ -17,7 +17,19 @@ struct DeskView: View {
     @State private var power = PresentationPower()
     @State private var screen: UIScreen?
     @State private var showingSettings = false
-    @State private var showingCameraExplanation = false
+    @AppStorage("duoAmbientClock.automaticFoldMode") private var automaticFoldMode = false
+    @AppStorage("duoAmbientClock.skipCameraExplanation") private var skipCameraExplanation = false
+    @State private var cameraSetup: CameraSetup?
+    @State private var rememberCameraApproval = false
+    @State private var cameraApprovedThisLaunch = false
+    @State private var offeredAutomaticSetup = false
+    @State private var pausedUntilNextFold = false
+    @State private var requestingCameraPermission = false
+
+    private enum CameraSetup: String, Identifiable {
+        case automatic, manual
+        var id: Self { self }
+    }
     @State private var cameraRetry = 0
     @State private var showsControls = true
     @Environment(\.scenePhase) private var scenePhase
@@ -25,14 +37,14 @@ struct DeskView: View {
     private var active: Bool { scenePhase == .active }
     private var showsExperimentLighting: Bool {
         guard display.mode == .experiment, display.hingeIsOpen else { return false }
-        // When the accessory is available, iOS confirms the main scene is on the inner display.
-        // Screen identity is only a fallback while the camera accessory comes online.
-        return display.accessoryAvailable || screen.map(ObjectIdentifier.init) == display.experimentScreenID
+        // Keep the lighting mounted on the open scene as the system changes its geometry.
+        // The closed-hinge fallback displays the clock when iOS moves the scene outside.
+        return true
     }
 
     private var captureRequested: Bool {
         active && display.mode == .experiment && display.hingeIsOpen &&
-            !showingSettings && !display.critical
+            !showingSettings && cameraSetup == nil && !display.critical
     }
 
     private struct CameraRequest: Equatable {
@@ -82,17 +94,16 @@ struct DeskView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, display: display)
         }
-        .confirmationDialog("Enable the dual-display experiment?", isPresented: $showingCameraExplanation,
-                            titleVisibility: .visible) {
-            Button("Continue with Camera") {
-                guard display.hingeIsOpen, let screen else { return }
-                display.startExperiment(on: screen)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Apple’s outer-display accessory needs an active camera session. The front camera is used locally and frames are never recorded, saved, sent, or analyzed.")
+        .sheet(item: $cameraSetup) { setup in
+            cameraExplanation(for: setup)
         }
         .modifier(HingeObserver(display: display, stopWhenFlat: store.value.display.stopWhenFlat))
+        .onChange(of: display.hingePose, initial: true) { _, pose in
+            if pose != .folded { pausedUntilNextFold = false }
+            updateAutomaticFoldMode()
+        }
+        .onChange(of: active) { _, _ in updateAutomaticFoldMode() }
+        .onChange(of: showingSettings) { _, _ in updateAutomaticFoldMode() }
         .onChange(of: powerRequest, initial: true) { _, request in
             power.update(keepAwake: request.awake, target: screen, brightness: request.brightness)
         }
@@ -188,14 +199,33 @@ struct DeskView: View {
                     Image(systemName: store.value.display.showsPreview ? "video.fill" : "video.slash")
                 }
                 .accessibilityLabel(store.value.display.showsPreview ? "Hide camera preview" : "Show camera preview")
-                Button("Exit", systemImage: "xmark") { display.leaveExperiment() }
+                Button("Exit", systemImage: "xmark") {
+                    pausedUntilNextFold = true
+                    display.leaveExperiment()
+                }
             } else {
                 Menu {
                     Button("Clock", systemImage: "clock") { display.mode = .clock }
                     Button("Ambient Lighting", systemImage: "lightbulb") { display.mode = .lighting }
-                    if #available(iOS 27.1, *), display.hingeIsOpen, screen != nil {
+                    if #available(iOS 27.1, *), display.hingePose == .closed {
+                        if automaticFoldMode {
+                            Button("Disable Automatic Fold Mode", systemImage: "xmark") {
+                                automaticFoldMode = false
+                                display.leaveExperiment()
+                            }
+                        } else {
+                            Button("Set Up Automatic Fold Mode", systemImage: "rectangle.on.rectangle") {
+                                openCameraSetup(.automatic)
+                            }
+                        }
+                    }
+                    if #available(iOS 27.1, *), display.hingeIsOpen {
                         Button("Dual-Display Experiment", systemImage: "rectangle.on.rectangle") {
-                            showingCameraExplanation = true
+                            if skipCameraExplanation && AVCaptureDevice.authorizationStatus(for: .video) == .authorized {
+                                display.startExperiment()
+                            } else {
+                                openCameraSetup(.manual)
+                            }
                         }
                     }
                 } label: {
@@ -210,6 +240,84 @@ struct DeskView: View {
         .padding(12)
         .background(.black.opacity(0.72), in: Capsule())
         .foregroundStyle(.white)
+    }
+
+    private func openCameraSetup(_ setup: CameraSetup) {
+        rememberCameraApproval = skipCameraExplanation
+        offeredAutomaticSetup = true
+        cameraSetup = setup
+    }
+
+    private func cameraExplanation(for setup: CameraSetup) -> some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("The front camera enables the outer clock. Camera frames stay on this device and are never recorded or saved.")
+                    if setup == .automatic {
+                        Text("After setup, partially fold your iPhone Duo to start the clock and ambient lighting.")
+                    }
+                    Toggle("Don’t show again", isOn: $rememberCameraApproval)
+                    if display.cameraStatus == .denied {
+                        Text("Allow camera access in iOS Settings, then try again.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle(setup == .automatic ? "Automatic Fold Mode" : "Dual-Display Camera")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { cameraSetup = nil }
+                        .disabled(requestingCameraPermission)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Continue") { Task { await approveCamera(for: setup) } }
+                        .disabled(requestingCameraPermission)
+                }
+            }
+            .interactiveDismissDisabled(requestingCameraPermission)
+        }
+    }
+
+    private func approveCamera(for setup: CameraSetup) async {
+        guard cameraSetup == setup, !requestingCameraPermission else { return }
+        requestingCameraPermission = true
+        defer { requestingCameraPermission = false }
+        let authorized: Bool
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: authorized = true
+        case .notDetermined: authorized = await AVCaptureDevice.requestAccess(for: .video)
+        default: authorized = false
+        }
+        guard authorized else {
+            display.cameraStatus = .denied
+            return
+        }
+        skipCameraExplanation = rememberCameraApproval
+        cameraApprovedThisLaunch = true
+        display.cameraStatus = .off
+        cameraSetup = nil
+        if setup == .automatic {
+            automaticFoldMode = true
+            updateAutomaticFoldMode()
+        } else if display.hingeIsOpen {
+            display.startExperiment()
+        }
+    }
+
+    private func updateAutomaticFoldMode() {
+        guard automaticFoldMode, active, !showingSettings, cameraSetup == nil else { return }
+        if display.hingePose == .closed {
+            if display.mode == .experiment { display.leaveExperiment() }
+            if !offeredAutomaticSetup && ((!cameraApprovedThisLaunch && !skipCameraExplanation)
+                || AVCaptureDevice.authorizationStatus(for: .video) != .authorized) {
+                openCameraSetup(.automatic)
+            }
+        } else if display.hingePose == .folded && !pausedUntilNextFold && display.mode != .experiment
+            && (cameraApprovedThisLaunch || skipCameraExplanation)
+            && AVCaptureDevice.authorizationStatus(for: .video) == .authorized {
+            display.startExperiment()
+        }
     }
 
     private func updateCamera(enabled: Bool) async {
@@ -248,7 +356,12 @@ private struct HingeObserver: ViewModifier {
                 }
                 display.hasHinge = true
                 display.hingeDescription = "\(hinge.status) · \(Int(hinge.angle.degrees.rounded()))°"
-                display.hingeIsOpen = hinge.status == .partiallyOpen || hinge.status == .fullyOpen
+                switch hinge.status {
+                case .closed: display.hingePose = .closed
+                case .partiallyOpen: display.hingePose = .folded
+                case .fullyOpen: display.hingePose = .flat
+                @unknown default: break
+                }
                 if !display.hingeIsOpen {
                     display.accessoryAvailable = false
                 }
