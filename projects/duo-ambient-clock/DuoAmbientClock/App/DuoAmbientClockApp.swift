@@ -24,13 +24,15 @@ struct DeskView: View {
 
     private var active: Bool { scenePhase == .active }
     private var showsExperimentLighting: Bool {
-        display.mode == .experiment && display.hingeIsOpen &&
-            screen.map(ObjectIdentifier.init) == display.experimentScreenID &&
-            display.experimentScreenID != nil
+        guard display.mode == .experiment, display.hingeIsOpen else { return false }
+        // When the accessory is available, iOS confirms the main scene is on the inner display.
+        // Screen identity is only a fallback while the camera accessory comes online.
+        return display.accessoryAvailable || screen.map(ObjectIdentifier.init) == display.experimentScreenID
     }
 
     private var captureRequested: Bool {
-        active && showsExperimentLighting && !showingSettings && !display.critical
+        active && display.mode == .experiment && display.hingeIsOpen &&
+            !showingSettings && !display.critical
     }
 
     private struct CameraRequest: Equatable {
@@ -139,6 +141,7 @@ struct DeskView: View {
                 ClockView(settings: store.value.clock, isActive: active)
             }
         }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
                 // Retain the same preview connection during both A/B configurations.
                 CameraPreviewView(session: display.camera.session)

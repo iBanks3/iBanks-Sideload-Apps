@@ -7,17 +7,21 @@ struct AmbientLightingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group {
-            if settings.mode.isAnimated && isActive && !thermallyLimited && !reduceMotion {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                    surface(at: context.date.timeIntervalSinceReferenceDate)
+        ZStack {
+            Color.black
+            Group {
+                if settings.mode.isAnimated && isActive && !thermallyLimited && !reduceMotion {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                        surface(at: context.date.timeIntervalSinceReferenceDate)
+                    }
+                } else {
+                    surface(at: 0)
                 }
-            } else {
-                surface(at: 0)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .opacity(settings.intensity * (thermallyLimited ? 0.45 : 1))
         }
-        .opacity(settings.intensity * (thermallyLimited ? 0.45 : 1))
-        .background(.black)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
