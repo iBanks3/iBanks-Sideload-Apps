@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.3",
+          "buildVersion": "4",
+          "date": "2026-12-03",
+          "localizedDescription": "Adds opt-in automatic fold activation, camera setup on the closed outer display with a Don’t show again option, AM/PM alongside the time, and a larger date. Keeps the inner lighting mounted through rotation. Unsigned preview. Tabletop behavior still needs a physical-device retest.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.3-b4/DuoAmbientClock-0.1.3-b4-unsigned.ipa",
+          "size": 363542,
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "0.1.2",
           "buildVersion": "3",
           "date": "2026-12-03",
