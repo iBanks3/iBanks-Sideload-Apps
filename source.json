@@ -180,6 +180,32 @@
           "NSWeatherKitUsageDescription": "This app requires access to your location to set automation conditions based on weather."
         }
       }
+    },
+    {
+      "name": "Duo Ambient Clock",
+      "bundleIdentifier": "com.iBanks.DuoAmbientClock",
+      "developerName": "iBanks",
+      "subtitle": "Desk clock and ambient lighting preview",
+      "localizedDescription": "A customizable desk clock and six lighting modes. On iPhone Duo, an opt-in experiment uses the front camera to try showing the clock on the outer display while the inner display lights the desk. Dual-display operation is pending physical-device testing.",
+      "iconURL": "https://raw.githubusercontent.com/iBanks3/iBanks-Sideload-Apps/duo-ambient-clock-0.1.0-b1/icons/duo-ambient-clock.png",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-12-03",
+          "localizedDescription": "Unsigned preview. Sign with your sideloading tool. Single-display clock and lighting require iOS 18.0 or later. The experimental outer clock requires iPhone Duo and iOS 27.1 or later.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.0-b1/DuoAmbientClock-0.1.0-b1-unsigned.ipa",
+          "size": 336979,
+          "minOSVersion": "18.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "The front camera enables the experimental outer-display clock on iPhone Duo. Camera frames are never recorded, saved, shared, or analyzed."
+        }
+      }
     }
   ],
   "news": [
