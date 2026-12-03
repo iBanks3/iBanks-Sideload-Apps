@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.1",
+          "buildVersion": "2",
+          "date": "2026-12-03",
+          "localizedDescription": "Keeps ambient lighting on the inner display during hinge transitions, resumes the selected lighting on reopen, and lets you show or hide controls with a tap on either display. Unsigned preview. These fixes still need physical-device verification.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.1-b2/DuoAmbientClock-0.1.1-b2-unsigned.ipa",
+          "size": 343813,
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "0.1.0",
           "buildVersion": "1",
           "date": "2026-12-03",
