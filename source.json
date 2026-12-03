@@ -10,10 +10,19 @@
       "bundleIdentifier": "com.iBanks.Widget-for-Messages.local",
       "developerName": "iBanks",
       "subtitle": "Messages widgets for iPhone and iPad",
-      "localizedDescription": "Display selected message conversations in home screen widgets. The sideloaded edition uses local device data and a companion Shortcut for message intake. See the app guide for setup and platform-specific behavior: https://ibanks.craft.me/Es3CS1kds2eyE6",
+      "localizedDescription": "Display selected message conversations in widgets. Message content stays on each device. An optional private Tailscale service hosted on your Mac can sync conversation options after you pair your devices; setup and platform guidance: https://ibanks.craft.me/Es3CS1kds2eyE6",
       "iconURL": "https://raw.githubusercontent.com/iBanks3/iBanks-Sideload-Apps/main/icons/widget-for-messages.png",
       "category": "utilities",
       "versions": [
+        {
+          "version": "2.1",
+          "buildVersion": "121",
+          "date": "2026-12-02",
+          "localizedDescription": "Adds optional private settings sync for Auto Delete, Show Notifications, Has Group Name, and Group Name across paired devices. Message content, photos, read and deletion state, contact groups, and global widget preferences stay local. Sync is off until you set up the Mac-hosted Tailscale service and pair each device. The Mac must remain awake with the app running. Sign the app and widget with App Groups and install over the existing app without uninstalling. Physical-device sync and signed-widget behavior remain to be verified.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.1-b121/Widget-for-Messages-Sideloaded-iOS-iPadOS-121-unsigned.ipa",
+          "size": 45487338,
+          "minOSVersion": "18.4"
+        },
         {
           "version": "2.0.2",
           "buildVersion": "120",
