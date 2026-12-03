@@ -24,4 +24,4 @@ These IPAs are unsigned. Your sideloading app signs the package for your device.
 4. Add a new entry **at the start** of that app's `versions` array in the appropriate catalog (`source.json` for iPhone/iPad or `visionos-source.json` for Vision Pro), with the exact version, build, date, byte size, URL, minimum OS version, and user-facing release notes.
 5. Check the public IPA URL and source JSON from an unsigned request, then test the source in FlareStore.
 
-The [Widget for Messages Sideloaded Mac build 121 ZIP](https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.1-b121) is shown on its GitHub release with installation and release notes. Mac ZIP packages do not appear in the FlareStore catalogs.
+The [Widget for Messages Sideloaded Mac build 122 ZIP](https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.1.1-macos-b122) is shown on its GitHub release with installation and release notes. Mac ZIP packages do not appear in the FlareStore catalogs.

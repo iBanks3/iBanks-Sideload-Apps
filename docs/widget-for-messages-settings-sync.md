@@ -9,7 +9,7 @@ Message bodies, contact photos, read status, deletion events, Contact Groups, an
 1. Update the sideloaded apps in place. Keep the existing bundle IDs and App Groups; do not uninstall the existing app.
 2. Connect the Mac and other devices to your Tailscale network.
 3. On the Mac, open Settings → Settings Sync. Check the Mac's existing conversation options before hosting: they become the starting values for matching conversations on the paired devices.
-4. In Terminal, run `tailscale serve --bg --set-path=/wfm-settings http://127.0.0.1:8766`. If needed, the installed Mac app's executable can be used as the command: `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --set-path=/wfm-settings http://127.0.0.1:8766`. Tailscale may ask you to enable HTTPS in its admin console. Use **Serve**, which is private to the tailnet.
+4. In Terminal, run `tailscale serve --bg --set-path=/wfm-settings http://127.0.0.1:8767`. If needed, the installed Mac app's executable can be used as the command: `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --set-path=/wfm-settings http://127.0.0.1:8767`. Tailscale may ask you to enable HTTPS in its admin console. Use **Serve**, which is private to the tailnet.
 5. Copy the HTTPS URL displayed by Tailscale, ending in `/wfm-settings`, into the Mac's Host on This Mac address field. For example: `https://your-mac.your-tailnet.ts.net/wfm-settings`. Press **Start Hosting**.
 6. Press **Copy Pairing Code**. On each other device, open Settings → Settings Sync, paste the code, and press **Connect**. Keep this code private; it contains a bearer credential.
 7. Keep the Mac app running and the Mac awake. Add Widget for Messages Sideloaded to macOS Login Items if desired. The saved host starts again when the app launches; Tailscale Serve's `--bg` configuration persists separately.
@@ -32,7 +32,7 @@ Conversation matching reuses the existing participant-derived SHA-256 identifier
 
 ## Transport and persistence
 
-The Mac backend listens only on `127.0.0.1:8766`. Tailscale Serve terminates HTTPS and restricts network access to the tailnet. Clients accept only HTTPS `.ts.net` addresses with the dedicated path, validate TLS normally, and refuse redirects. A random 256-bit pairing token is stored in Keychain; it is never placed in query parameters, process arguments, logs, or widget snapshots. Pairing codes should not be posted in bug reports.
+The Mac backend listens only on `127.0.0.1:8767`. Tailscale Serve terminates HTTPS and restricts network access to the tailnet. Clients accept only HTTPS `.ts.net` addresses with the dedicated path, validate TLS normally, and refuse redirects. A random 256-bit pairing token is stored in Keychain; it is never placed in query parameters, process arguments, logs, or widget snapshots. Pairing codes should not be posted in bug reports.
 
 The protocol whitelists only hashed conversation IDs and the four option values. Requests and responses are limited to 1 MiB / 4,000 identities. The host acknowledges a merge after an atomic disk write. The new settings replica and host files are separate from `Messages.sqlite`; no message schema migration, storage path, URL scheme, Shortcuts parameter, or bundle ID changes are required.
 
