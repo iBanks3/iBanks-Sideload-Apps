@@ -11,8 +11,14 @@ struct AmbientLightingView: View {
             Color.black
             Group {
                 if settings.mode.isAnimated && isActive && !thermallyLimited && !reduceMotion {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                        surface(at: context.date.timeIntervalSinceReferenceDate)
+                    if settings.mode == .alternatingFlash {
+                        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
+                            surface(at: context.date.timeIntervalSinceReferenceDate)
+                        }
+                    } else {
+                        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                            surface(at: context.date.timeIntervalSinceReferenceDate)
+                        }
                     }
                 } else {
                     surface(at: 0)
@@ -45,6 +51,10 @@ struct AmbientLightingView: View {
                            startPoint: settings.direction.points.0, endPoint: settings.direction.points.1)
         case .rainbow:
             Color(hue: phase, saturation: 0.86, brightness: 1)
+        case .alternatingFlash:
+            let swapsPerSecond = 0.4 + 0.6 * settings.speed
+            let usesPrimary = floor(elapsed * swapsPerSecond).truncatingRemainder(dividingBy: 2) == 0
+            usesPrimary ? settings.primary.color : settings.secondary.color
         case .warm:
             RGB(1, 0.48, 0.20).color
         }

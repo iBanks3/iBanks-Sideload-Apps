@@ -69,7 +69,9 @@ enum LightingMode: String, CaseIterable, Codable {
     case solid = "Solid Color", cycle = "Color Cycle", breathing = "Breathing"
     case gradient = "Gradient", rainbow = "Rainbow", warm = "Warm Light"
 
-    var isAnimated: Bool { self == .cycle || self == .breathing || self == .rainbow }
+    case alternatingFlash = "Alternating Flash"
+
+    var isAnimated: Bool { self == .cycle || self == .breathing || self == .rainbow || self == .alternatingFlash }
 }
 
 enum GradientDirection: String, CaseIterable, Codable {

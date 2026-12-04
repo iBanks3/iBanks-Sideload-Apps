@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var presetName = ""
     @State private var selectedPreset: LightingPreset?
+    @State private var showingResetConfirmation = false
 
     var body: some View {
         NavigationStack {
@@ -21,7 +22,9 @@ struct SettingsView: View {
                     Picker("Weight", selection: $store.value.clock.weight) {
                         ForEach(ClockWeight.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                    Slider(value: $store.value.clock.size, in: 48...180) { Text("Clock size") }
+                    labeledSlider("Clock Size", value: $store.value.clock.size, range: 48...180,
+                                  readout: "\(Int(store.value.clock.size.rounded())) pt",
+                                  detail: "Changes the size of the time on the outer display.")
                     Toggle("Animate digits", isOn: $store.value.clock.animatesDigits)
                     Toggle("Shift clock position periodically", isOn: $store.value.clock.shiftsPosition)
                 }
@@ -32,9 +35,21 @@ struct SettingsView: View {
                     }
                     ColorPicker("Primary color", selection: color($store.value.lighting.primary), supportsOpacity: false)
                     ColorPicker("Secondary color", selection: color($store.value.lighting.secondary), supportsOpacity: false)
-                    Slider(value: $store.value.lighting.intensity, in: 0.05...1) { Text("Light intensity") }
-                    Slider(value: $store.value.lighting.speed, in: 0.15...2.5) { Text("Animation speed") }
-                    Slider(value: $store.value.lighting.smoothness) { Text("Transition smoothness") }
+                    labeledSlider("Light Intensity", value: $store.value.lighting.intensity, range: 0.05...1,
+                                  readout: store.value.lighting.intensity.formatted(.percent.precision(.fractionLength(0))),
+                                  detail: "Controls how bright the lighting colors appear.")
+                    if store.value.lighting.mode.isAnimated {
+                        let isFlash = store.value.lighting.mode == .alternatingFlash
+                        labeledSlider(isFlash ? "Flash Speed" : "Animation Speed",
+                                      value: $store.value.lighting.speed, range: 0.15...2.5,
+                                      readout: store.value.lighting.speed.formatted(.number.precision(.fractionLength(2))) + "×",
+                                      detail: isFlash ? "Controls how quickly the two colors swap." : "Controls how quickly the lighting effect moves.")
+                    }
+                    if store.value.lighting.mode == .cycle || store.value.lighting.mode == .breathing {
+                        labeledSlider("Transition Smoothness", value: $store.value.lighting.smoothness, range: 0...1,
+                                      readout: store.value.lighting.smoothness.formatted(.percent.precision(.fractionLength(0))),
+                                      detail: "Higher settings ease into each color or brightness change.")
+                    }
                     Picker("Gradient direction", selection: $store.value.lighting.direction) {
                         ForEach(GradientDirection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -58,7 +73,9 @@ struct SettingsView: View {
                     Toggle("Keep screen awake in foreground", isOn: $store.value.display.keepAwake)
                     Toggle("Adjust screen brightness in lighting mode", isOn: $store.value.display.adjustsScreenBrightness)
                     if store.value.display.adjustsScreenBrightness {
-                        Slider(value: $store.value.display.screenBrightness, in: 0.1...1) { Text("Screen brightness") }
+                        labeledSlider("Screen Brightness", value: $store.value.display.screenBrightness, range: 0.1...1,
+                                      readout: store.value.display.screenBrightness.formatted(.percent.precision(.fractionLength(0))),
+                                      detail: "Sets the display’s hardware brightness in lighting mode.")
                     }
                     Toggle("Show camera preview", isOn: $store.value.display.showsPreview)
                     if display.hasHinge {
@@ -73,6 +90,21 @@ struct SettingsView: View {
                 } footer: {
                     Text("Start the dual-display experiment from the display menu on iPhone Duo. The system controls when it can present the outer clock.")
                 }
+                Section {
+                    Button("Reset to Defaults", role: .destructive) {
+                        showingResetConfirmation = true
+                    }
+                }
+            }
+            .alert("Reset to Defaults?", isPresented: $showingResetConfirmation) {
+                Button("Cancel", role: .cancel) {}
+                Button("Reset", role: .destructive) {
+                    var defaults = Settings()
+                    defaults.presets = store.value.presets
+                    store.value = defaults
+                }
+            } message: {
+                Text("Restore the default clock, lighting, and display settings. Your saved presets will stay available.")
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 displayPreview(clock: store.value.clock, lighting: store.value.lighting)
@@ -135,6 +167,20 @@ struct SettingsView: View {
                     .frame(height: 82)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
             }
+        }
+    }
+
+    private func labeledSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>,
+                               readout: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent(title, value: readout)
+                .accessibilityHidden(true)
+            Slider(value: value, in: range) { Text(title) }
+                .accessibilityValue(readout)
+                .accessibilityHint(detail)
+            Text(detail)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 
