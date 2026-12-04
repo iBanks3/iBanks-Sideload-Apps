@@ -15,6 +15,12 @@ struct SettingsView: View {
                     Toggle("24-hour time", isOn: $store.value.clock.uses24Hour)
                     Toggle("Show seconds", isOn: $store.value.clock.showsSeconds)
                     Toggle("Show date", isOn: $store.value.clock.showsDate)
+                    if store.value.clock.showsDate {
+                        Picker("Date Position", selection: $store.value.clock.datePosition) {
+                            ForEach(ClockDatePosition.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        Toggle("Use Full Month Name", isOn: $store.value.clock.showsFullMonthName)
+                    }
                     Toggle("Show Battery Indicator", isOn: $store.value.clock.showsBatteryIndicator)
                     if store.value.clock.showsBatteryIndicator {
                         Toggle("Show Percentage Inside Icon", isOn: $store.value.clock.showsBatteryPercentage)
@@ -36,6 +42,16 @@ struct SettingsView: View {
                 Section("Lighting") {
                     Picker("Mode", selection: $store.value.lighting.mode) {
                         ForEach(LightingMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    if !store.value.lighting.mode.isAnimated {
+                        Toggle(isOn: $store.value.lighting.sweepsStaticLight) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Static Light Sweep")
+                                Text("Moves a soft dim band across the lighting.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     ColorPicker("Primary color", selection: color($store.value.lighting.primary), supportsOpacity: false)
                     ColorPicker("Secondary color", selection: color($store.value.lighting.secondary), supportsOpacity: false)

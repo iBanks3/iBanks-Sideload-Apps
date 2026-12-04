@@ -33,6 +33,9 @@ struct ClockView: View {
                                CGSize(width: 4, height: 4)]
         let offset = settings.shiftsPosition ? shifts[((shift % shifts.count) + shifts.count) % shifts.count] : .zero
         return VStack(spacing: 4) {
+            if settings.showsDate && settings.datePosition == .above {
+                dateLabel(at: date)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(time)
                     .font(.system(size: settings.size, weight: settings.weight.fontWeight, design: settings.style.design))
@@ -46,9 +49,8 @@ struct ClockView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(settings.uses24Hour ? time : "\(time) \(period)")
-            if settings.showsDate {
-                Text(date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-                    .font(.system(size: max(20, settings.size * 0.25), weight: .medium))
+            if settings.showsDate && settings.datePosition == .below {
+                dateLabel(at: date)
             }
         }
         .lineLimit(1)
@@ -67,6 +69,12 @@ struct ClockView: View {
             }
         }
     }
+    private func dateLabel(at date: Date) -> some View {
+        Text(date, format: .dateTime.weekday(.abbreviated)
+            .month(settings.showsFullMonthName ? .wide : .abbreviated).day())
+            .font(.system(size: max(20, settings.size * 0.25), weight: .medium))
+    }
+
     private static let formatter = DateFormatter()
 
     private static func format(_ date: Date, pattern: String) -> String {
@@ -82,14 +90,29 @@ private struct ClockBatteryIndicator: View {
     let showsPercentage: Bool
     let compact: Bool
     @State private var level: Float = -1
+    @State private var batteryState: UIDevice.BatteryState = .unknown
 
     private var percentage: Int? {
         guard (0...1).contains(level) else { return nil }
         return Int((level * 100).rounded())
     }
 
+    private var powerStatus: String {
+        switch batteryState {
+        case .charging: "Charging"
+        case .full: "Fully charged, connected to power"
+        case .unplugged: "Unplugged"
+        default: "Charging status unavailable"
+        }
+    }
+
     var body: some View {
         HStack(spacing: 1) {
+            if batteryState == .charging || batteryState == .full {
+                Image(systemName: batteryState == .charging ? "bolt.fill" : "powerplug.fill")
+                    .font(.system(size: compact ? 8 : 11, weight: .semibold))
+                    .padding(.trailing, 3)
+            }
             RoundedRectangle(cornerRadius: 4)
                 .strokeBorder(.foreground, lineWidth: 1)
                 .frame(width: compact ? 29 : 42, height: compact ? 13 : 20)
@@ -117,22 +140,27 @@ private struct ClockBatteryIndicator: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery")
-        .accessibilityValue(percentage.map { "\($0) percent" } ?? "Level unavailable")
+        .accessibilityValue([percentage.map { "\($0) percent" } ?? "Level unavailable", powerStatus]
+            .joined(separator: ", "))
         .onAppear {
             // Monitoring is shared by the main clock, accessory clock, and preview.
             UIDevice.current.isBatteryMonitoringEnabled = true
-            refreshLevel()
+            refreshBattery()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in
-            refreshLevel()
+            refreshBattery()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in
+            refreshBattery()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            refreshLevel()
+            refreshBattery()
         }
     }
 
-    private func refreshLevel() {
+    private func refreshBattery() {
         level = UIDevice.current.batteryLevel
+        batteryState = UIDevice.current.batteryState
     }
 }
 

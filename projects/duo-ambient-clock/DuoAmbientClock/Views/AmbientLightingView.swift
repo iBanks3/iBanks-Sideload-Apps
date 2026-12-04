@@ -28,8 +28,31 @@ struct AmbientLightingView: View {
             .opacity(settings.intensity * (thermallyLimited ? 0.45 : 1))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay {
+            if settings.sweepsStaticLight && !settings.mode.isAnimated && isActive && !thermallyLimited && !reduceMotion {
+                staticLightSweep
+            }
+        }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+
+    private var staticLightSweep: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0)) { context in
+            GeometryReader { geometry in
+                let width = geometry.size.width
+                let bandWidth = width * 0.65
+                let progress = context.date.timeIntervalSinceReferenceDate
+                    .truncatingRemainder(dividingBy: 45) / 45
+                let center = -bandWidth / 2 + (width + bandWidth) * CGFloat(progress)
+                LinearGradient(colors: [.clear, .black.opacity(0.20), .clear],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: bandWidth, height: geometry.size.height)
+                    .position(x: center, y: geometry.size.height / 2)
+            }
+            .clipped()
+        }
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder

@@ -53,10 +53,28 @@ enum ClockWeight: String, CaseIterable, Codable {
     }
 }
 
+enum ClockDatePosition: String, CaseIterable, Codable {
+    case above = "Above"
+    case below = "Below"
+}
+
 struct ClockSettings: Codable {
     var uses24Hour = false
     var showsSeconds = false
     var showsDate = true
+    private var preferredDatePosition: ClockDatePosition?
+    private var fullMonthNameEnabled: Bool?
+
+    var datePosition: ClockDatePosition {
+        get { preferredDatePosition ?? .below }
+        set { preferredDatePosition = newValue }
+    }
+
+    var showsFullMonthName: Bool {
+        get { fullMonthNameEnabled ?? false }
+        set { fullMonthNameEnabled = newValue }
+    }
+
     private var batteryIndicatorEnabled: Bool? = nil
     private var batteryPercentageEnabled: Bool? = nil
 
@@ -107,6 +125,12 @@ struct LightingSettings: Codable {
     var speed = 0.65
     var smoothness = 1.0
     var direction = GradientDirection.diagonal
+    private var staticLightSweepEnabled: Bool?
+
+    var sweepsStaticLight: Bool {
+        get { staticLightSweepEnabled ?? false }
+        set { staticLightSweepEnabled = newValue }
+    }
 }
 
 struct LightingPreset: Identifiable, Codable {
