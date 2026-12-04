@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.7",
+          "buildVersion": "8",
+          "date": "2026-12-04",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.7-b8/DuoAmbientClock-0.1.7-b8-unsigned.ipa",
+          "size": 405640,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Adds slider labels and values, Reset to Defaults, and an Alternating Flash lighting mode using your two chosen colors."
+        },
+        {
           "version": "0.1.6",
           "buildVersion": "7",
           "date": "2026-12-04",
