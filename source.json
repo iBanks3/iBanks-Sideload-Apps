@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.10",
+          "buildVersion": "11",
+          "date": "2026-12-04",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.10-b11/DuoAmbientClock-0.1.10-b11-unsigned.ipa",
+          "size": 435641,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Adds charging and full-power indicators, date placement and full month names, and an optional static lighting sweep."
+        },
+        {
           "version": "0.1.9",
           "buildVersion": "10",
           "date": "2026-12-04",
