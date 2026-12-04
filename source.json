@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.6",
+          "buildVersion": "7",
+          "date": "2026-12-04",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.6-b7/DuoAmbientClock-0.1.6-b7-unsigned.ipa",
+          "size": 391660,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Live outer clock and inner lighting previews. Save both settings in a preset, then review and apply saved presets."
+        },
+        {
           "version": "0.1.5",
           "buildVersion": "6",
           "date": "2026-12-03",
