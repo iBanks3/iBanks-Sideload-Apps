@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.8",
+          "buildVersion": "9",
+          "date": "2026-12-04",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.8-b9/DuoAmbientClock-0.1.8-b9-unsigned.ipa",
+          "size": 417212,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Adds an optional battery indicator in the clock’s top-right corner, with the option to display the percentage inside the icon."
+        },
+        {
           "version": "0.1.7",
           "buildVersion": "8",
           "date": "2026-12-04",
