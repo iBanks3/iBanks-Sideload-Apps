@@ -208,15 +208,17 @@ struct DeskView: View {
             }
             .sceneAccessory {
                 CameraCaptureAccessory(isEnabled: .constant(captureRequested)) {
-                    ClockView(settings: store.value.clock, isActive: active)
-                        .contentShape(Rectangle())
-                        .onTapGesture { showsControls.toggle() }
-                        .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
-                            showsControls.toggle()
-                        }
-                        .overlay(alignment: .bottomTrailing) {
-                            if showsControls { controls.padding(16) }
-                        }
+                    OuterAccessoryLayout {
+                        ClockView(settings: store.value.clock, isActive: active)
+                            .contentShape(Rectangle())
+                            .onTapGesture { showsControls.toggle() }
+                            .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
+                                showsControls.toggle()
+                            }
+                            .overlay(alignment: .bottomTrailing) {
+                                if showsControls { controls.padding(16) }
+                            }
+                    }
                 }
                 .onAvailabilityChange { available in
                     display.accessoryAvailable = available

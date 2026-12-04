@@ -21,14 +21,6 @@ struct ClockView: View {
             }
         }
         .background(Color.black.ignoresSafeArea())
-        .overlay(alignment: .topTrailing) {
-            if settings.showsBatteryIndicator {
-                ClockBatteryIndicator(showsPercentage: settings.showsBatteryPercentage, compact: isPreview)
-                    .foregroundStyle(settings.color.color)
-                    .padding(isPreview ? 5 : 16)
-                    .allowsHitTesting(false)
-            }
-        }
     }
 
     private func face(at date: Date) -> some View {
@@ -39,6 +31,7 @@ struct ClockView: View {
         let shifts: [CGSize] = [.zero, CGSize(width: 4, height: -4),
                                CGSize(width: -4, height: -4), CGSize(width: -4, height: 4),
                                CGSize(width: 4, height: 4)]
+        let offset = settings.shiftsPosition ? shifts[((shift % shifts.count) + shifts.count) % shifts.count] : .zero
         return VStack(spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(time)
@@ -61,9 +54,18 @@ struct ClockView: View {
         .lineLimit(1)
         .minimumScaleFactor(0.2)
         .foregroundStyle(settings.color.color)
-        .offset(settings.shiftsPosition ? shifts[((shift % shifts.count) + shifts.count) % shifts.count] : .zero)
+        .offset(offset)
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) {
+            if settings.showsBatteryIndicator {
+                ClockBatteryIndicator(showsPercentage: settings.showsBatteryPercentage, compact: isPreview)
+                    .foregroundStyle(settings.color.color)
+                    .offset(offset)
+                    .padding(isPreview ? 5 : 20)
+                    .allowsHitTesting(false)
+            }
+        }
     }
     private static let formatter = DateFormatter()
 
@@ -100,9 +102,11 @@ private struct ClockBatteryIndicator: View {
                         GeometryReader { geometry in
                             RoundedRectangle(cornerRadius: 2)
                                 .fill(.foreground)
-                                .frame(width: geometry.size.width * CGFloat(percentage) / 100)
+                                .frame(width: geometry.size.width * CGFloat(percentage) / 100,
+                                       height: compact ? 3 : 5)
+                                .frame(maxHeight: .infinity)
                         }
-                        .padding(3)
+                        .padding(.horizontal, 3)
                     } else {
                         Text("–").font(.system(size: 10, weight: .medium))
                     }
@@ -129,5 +133,37 @@ private struct ClockBatteryIndicator: View {
 
     private func refreshLevel() {
         level = UIDevice.current.batteryLevel
+    }
+}
+
+struct OuterAccessoryLayout<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var orientation: UIDeviceOrientation = .unknown
+
+    var body: some View {
+        GeometryReader { geometry in
+            // iOS normally rotates the accessory. Compensate only if its bounds stay portrait.
+            let rotate = orientation.isLandscape && geometry.size.height > geometry.size.width
+            content()
+                .frame(width: rotate ? geometry.size.height : geometry.size.width,
+                       height: rotate ? geometry.size.width : geometry.size.height)
+                .rotationEffect(.degrees(rotate ? (orientation == .landscapeLeft ? 90 : -90) : 0))
+                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+        }
+        .onAppear {
+            UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+            updateOrientation()
+        }
+        .onDisappear {
+            UIDevice.current.endGeneratingDeviceOrientationNotifications()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+            updateOrientation()
+        }
+    }
+
+    private func updateOrientation() {
+        let next = UIDevice.current.orientation
+        if next.isPortrait || next.isLandscape { orientation = next }
     }
 }
