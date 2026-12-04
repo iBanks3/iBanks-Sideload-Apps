@@ -5,6 +5,7 @@ struct SettingsView: View {
     let display: DisplayCoordinator
     @Environment(\.dismiss) private var dismiss
     @State private var presetName = ""
+    @State private var selectedPreset: LightingPreset?
 
     var body: some View {
         NavigationStack {
@@ -39,16 +40,16 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Favorite Lighting Presets") {
+                Section("Presets") {
                     TextField("Preset name", text: $presetName)
-                    Button("Save Current Lighting") {
+                    Button("Save Clock & Lighting") {
                         let name = presetName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        store.value.presets.append(LightingPreset(name: name, lighting: store.value.lighting))
+                        store.value.presets.append(LightingPreset(name: name, lighting: store.value.lighting, clock: store.value.clock))
                         presetName = ""
                     }
                     .disabled(presetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     ForEach(store.value.presets) { preset in
-                        Button(preset.name) { store.value.lighting = preset.lighting }
+                        Button(preset.name) { selectedPreset = preset }
                     }
                     .onDelete { store.value.presets.remove(atOffsets: $0) }
                 }
@@ -73,9 +74,66 @@ struct SettingsView: View {
                     Text("Start the dual-display experiment from the display menu on iPhone Duo. The system controls when it can present the outer clock.")
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                displayPreview(clock: store.value.clock, lighting: store.value.lighting)
+                    .padding()
+                    .background(.regularMaterial)
+            }
+            .sheet(item: $selectedPreset) { preset in
+                NavigationStack {
+                    VStack(alignment: .leading, spacing: 16) {
+                        displayPreview(clock: preset.clock ?? store.value.clock, lighting: preset.lighting)
+                        if preset.clock == nil {
+                            Text("This preset restores lighting. Your current clock settings will stay in place.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding()
+                    .navigationTitle(preset.name)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { selectedPreset = nil }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Apply Preset") {
+                                var updated = store.value
+                                updated.lighting = preset.lighting
+                                if let clock = preset.clock { updated.clock = clock }
+                                store.value = updated
+                                selectedPreset = nil
+                            }
+                        }
+                    }
+                }
+            }
             .navigationTitle("Desk Clock Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+
+    private func displayPreview(clock: ClockSettings, lighting: LightingSettings) -> some View {
+        var scaledClock = clock
+        scaledClock.size *= 0.34
+        return HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Outer clock").font(.caption.weight(.medium))
+                ClockView(settings: scaledClock)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 82)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Inner lighting").font(.caption.weight(.medium))
+                AmbientLightingView(settings: lighting, isActive: true,
+                                    thermallyLimited: display.thermallyLimited)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 82)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
             }
         }
     }

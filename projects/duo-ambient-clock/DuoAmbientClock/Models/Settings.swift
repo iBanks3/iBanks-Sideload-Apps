@@ -98,6 +98,7 @@ struct LightingPreset: Identifiable, Codable {
     var id = UUID()
     var name: String
     var lighting: LightingSettings
+    var clock: ClockSettings? = nil
 }
 
 struct DisplaySettings: Codable {
