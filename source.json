@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.9",
+          "buildVersion": "10",
+          "date": "2026-12-04",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.9-b10/DuoAmbientClock-0.1.9-b10-unsigned.ipa",
+          "size": 424322,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Adds an outer-clock rotation fallback and refines battery icon size, spacing, and periodic movement."
+        },
+        {
           "version": "0.1.8",
           "buildVersion": "9",
           "date": "2026-12-04",
