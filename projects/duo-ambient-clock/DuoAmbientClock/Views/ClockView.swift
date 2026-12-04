@@ -1,8 +1,10 @@
 import SwiftUI
+import UIKit
 
 struct ClockView: View {
     let settings: ClockSettings
     var isActive = true
+    var isPreview = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -19,6 +21,14 @@ struct ClockView: View {
             }
         }
         .background(Color.black.ignoresSafeArea())
+        .overlay(alignment: .topTrailing) {
+            if settings.showsBatteryIndicator {
+                ClockBatteryIndicator(showsPercentage: settings.showsBatteryPercentage, compact: isPreview)
+                    .foregroundStyle(settings.color.color)
+                    .padding(isPreview ? 5 : 16)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private func face(at date: Date) -> some View {
@@ -64,4 +74,60 @@ struct ClockView: View {
         return formatter.string(from: date)
     }
 
+}
+
+private struct ClockBatteryIndicator: View {
+    let showsPercentage: Bool
+    let compact: Bool
+    @State private var level: Float = -1
+
+    private var percentage: Int? {
+        guard (0...1).contains(level) else { return nil }
+        return Int((level * 100).rounded())
+    }
+
+    var body: some View {
+        HStack(spacing: 1) {
+            RoundedRectangle(cornerRadius: 4)
+                .strokeBorder(.foreground, lineWidth: 1)
+                .frame(width: compact ? 29 : 42, height: compact ? 13 : 20)
+                .overlay {
+                    if showsPercentage, let percentage {
+                        Text("\(percentage)%")
+                            .font(.system(size: compact ? 8 : 11, weight: .semibold, design: .monospaced))
+                            .lineLimit(1)
+                    } else if let percentage {
+                        GeometryReader { geometry in
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(.foreground)
+                                .frame(width: geometry.size.width * CGFloat(percentage) / 100)
+                        }
+                        .padding(3)
+                    } else {
+                        Text("–").font(.system(size: 10, weight: .medium))
+                    }
+                }
+            Capsule()
+                .fill(.foreground)
+                .frame(width: compact ? 2 : 3, height: compact ? 4 : 7)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Battery")
+        .accessibilityValue(percentage.map { "\($0) percent" } ?? "Level unavailable")
+        .onAppear {
+            // Monitoring is shared by the main clock, accessory clock, and preview.
+            UIDevice.current.isBatteryMonitoringEnabled = true
+            refreshLevel()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in
+            refreshLevel()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            refreshLevel()
+        }
+    }
+
+    private func refreshLevel() {
+        level = UIDevice.current.batteryLevel
+    }
 }

@@ -15,6 +15,10 @@ struct SettingsView: View {
                     Toggle("24-hour time", isOn: $store.value.clock.uses24Hour)
                     Toggle("Show seconds", isOn: $store.value.clock.showsSeconds)
                     Toggle("Show date", isOn: $store.value.clock.showsDate)
+                    Toggle("Show Battery Indicator", isOn: $store.value.clock.showsBatteryIndicator)
+                    if store.value.clock.showsBatteryIndicator {
+                        Toggle("Show Percentage Inside Icon", isOn: $store.value.clock.showsBatteryPercentage)
+                    }
                     ColorPicker("Clock color", selection: color($store.value.clock.color), supportsOpacity: false)
                     Picker("Style", selection: $store.value.clock.style) {
                         ForEach(ClockStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -154,7 +158,7 @@ struct SettingsView: View {
         return HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Outer clock").font(.caption.weight(.medium))
-                ClockView(settings: scaledClock)
+                ClockView(settings: scaledClock, isPreview: true)
                     .frame(maxWidth: .infinity)
                     .frame(height: 82)
                     .clipShape(RoundedRectangle(cornerRadius: 12))

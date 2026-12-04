@@ -57,6 +57,19 @@ struct ClockSettings: Codable {
     var uses24Hour = false
     var showsSeconds = false
     var showsDate = true
+    private var batteryIndicatorEnabled: Bool? = nil
+    private var batteryPercentageEnabled: Bool? = nil
+
+    // Older settings and presets lack these preferences.
+    var showsBatteryIndicator: Bool {
+        get { batteryIndicatorEnabled ?? false }
+        set { batteryIndicatorEnabled = newValue }
+    }
+
+    var showsBatteryPercentage: Bool {
+        get { batteryPercentageEnabled ?? false }
+        set { batteryPercentageEnabled = newValue }
+    }
     var color = RGB(1, 0.78, 0.44)
     var style = ClockStyle.rounded
     var weight = ClockWeight.light

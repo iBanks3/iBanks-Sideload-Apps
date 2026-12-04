@@ -40,12 +40,12 @@ jobs:
           mkdir -p build/package/Payload
           cp -R build/device/Build/Products/Release-iphoneos/DuoAmbientClock.app build/package/Payload/
           cd build/package
-          zip -qr ../DuoAmbientClock-0.1.7-b8-unsigned.ipa Payload
-          unzip -t ../DuoAmbientClock-0.1.7-b8-unsigned.ipa
+          zip -qr ../DuoAmbientClock-0.1.8-b9-unsigned.ipa Payload
+          unzip -t ../DuoAmbientClock-0.1.8-b9-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: DuoAmbientClock-unsigned-IPA
-          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.7-b8-unsigned.ipa
+          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.8-b9-unsigned.ipa
           if-no-files-found: error
 
   prerelease:
@@ -63,10 +63,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view duo-ambient-clock-0.1.7-b8 >/dev/null 2>&1; then
+          if gh release view duo-ambient-clock-0.1.8-b9 >/dev/null 2>&1; then
             exit 0
           fi
-          gh release create duo-ambient-clock-0.1.7-b8 DuoAmbientClock-0.1.7-b8-unsigned.ipa \
+          gh release create duo-ambient-clock-0.1.8-b9 DuoAmbientClock-0.1.8-b9-unsigned.ipa \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title 'Duo Ambient Clock 0.1.7 preview (build 8)' \
-            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Labels settings sliders, adds Reset to Defaults, and adds Alternating Flash lighting with two chosen colors.'
+            --title 'Duo Ambient Clock 0.1.8 preview (build 9)' \
+            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Adds an optional top-right clock battery indicator with an optional percentage inside the icon.'
