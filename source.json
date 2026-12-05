@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.14",
+          "buildVersion": "15",
+          "date": "2026-12-05",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.14-b15/DuoAmbientClock-0.1.14-b15-unsigned.ipa",
+          "size": 492243,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Ambient-light swipes and Settings share Light Intensity. Clock swipes dim the clock separately."
+        },
+        {
           "version": "0.1.13",
           "buildVersion": "14",
           "date": "2026-12-05",
