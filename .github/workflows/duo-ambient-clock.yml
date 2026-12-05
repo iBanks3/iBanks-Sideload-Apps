@@ -40,12 +40,12 @@ jobs:
           mkdir -p build/package/Payload
           cp -R build/device/Build/Products/Release-iphoneos/DuoAmbientClock.app build/package/Payload/
           cd build/package
-          zip -qr ../DuoAmbientClock-0.1.10-b11-unsigned.ipa Payload
-          unzip -t ../DuoAmbientClock-0.1.10-b11-unsigned.ipa
+          zip -qr ../DuoAmbientClock-0.1.11-b12-unsigned.ipa Payload
+          unzip -t ../DuoAmbientClock-0.1.11-b12-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: DuoAmbientClock-unsigned-IPA
-          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.10-b11-unsigned.ipa
+          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.11-b12-unsigned.ipa
           if-no-files-found: error
 
   prerelease:
@@ -63,10 +63,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view duo-ambient-clock-0.1.10-b11 >/dev/null 2>&1; then
+          if gh release view duo-ambient-clock-0.1.11-b12 >/dev/null 2>&1; then
             exit 0
           fi
-          gh release create duo-ambient-clock-0.1.10-b11 DuoAmbientClock-0.1.10-b11-unsigned.ipa \
+          gh release create duo-ambient-clock-0.1.11-b12 DuoAmbientClock-0.1.11-b12-unsigned.ipa \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title 'Duo Ambient Clock 0.1.10 preview (build 11)' \
-            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Adds charging and full-power indicators, date position and month name settings, and an optional static lighting sweep.'
+            --title 'Duo Ambient Clock 0.1.11 preview (build 12)' \
+            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Adds a split clock and monthly calendar with swappable sides and periodic shifting.'

@@ -12,6 +12,14 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Clock") {
+                    Picker("Layout", selection: $store.value.clock.layout) {
+                        ForEach(ClockLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    if store.value.clock.layout == .split {
+                        Picker("Calendar Side", selection: $store.value.clock.calendarSide) {
+                            ForEach(CalendarSide.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    }
                     Toggle("24-hour time", isOn: $store.value.clock.uses24Hour)
                     Toggle("Show seconds", isOn: $store.value.clock.showsSeconds)
                     Toggle("Show date", isOn: $store.value.clock.showsDate)

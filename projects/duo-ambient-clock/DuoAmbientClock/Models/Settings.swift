@@ -58,7 +58,30 @@ enum ClockDatePosition: String, CaseIterable, Codable {
     case below = "Below"
 }
 
+enum ClockLayout: String, CaseIterable, Codable {
+    case full = "Full Clock"
+    case split = "Split View"
+}
+
+enum CalendarSide: String, CaseIterable, Codable {
+    case left = "Left"
+    case right = "Right"
+}
+
 struct ClockSettings: Codable {
+    private var preferredLayout: ClockLayout?
+    private var preferredCalendarSide: CalendarSide?
+
+    var layout: ClockLayout {
+        get { preferredLayout ?? .full }
+        set { preferredLayout = newValue }
+    }
+
+    var calendarSide: CalendarSide {
+        get { preferredCalendarSide ?? .right }
+        set { preferredCalendarSide = newValue }
+    }
+
     var uses24Hour = false
     var showsSeconds = false
     var showsDate = true

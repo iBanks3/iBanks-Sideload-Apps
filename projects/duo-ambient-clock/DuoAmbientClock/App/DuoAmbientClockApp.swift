@@ -266,6 +266,21 @@ struct DeskView: View {
                     Image(systemName: "rectangle.on.rectangle").accessibilityLabel("Display mode")
                 }
             }
+            if display.mode == .clock || display.mode == .experiment {
+                Menu {
+                    if store.value.clock.layout == .split {
+                        Button("Full Clock", systemImage: "clock") { store.value.clock.layout = .full }
+                        Button("Swap Sides", systemImage: "arrow.left.arrow.right") {
+                            store.value.clock.calendarSide = store.value.clock.calendarSide == .left ? .right : .left
+                        }
+                    } else {
+                        Button("Split View", systemImage: "rectangle.split.2x1") { store.value.clock.layout = .split }
+                    }
+                } label: {
+                    Image(systemName: "rectangle.split.2x1")
+                        .accessibilityLabel("Clock layout")
+                }
+            }
             Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                 .accessibilityLabel("Settings")
         }

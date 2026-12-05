@@ -24,14 +24,59 @@ struct ClockView: View {
     }
 
     private func face(at date: Date) -> some View {
-        let time = Self.format(date, pattern: (settings.uses24Hour ? "HH:mm" : "h:mm")
-                               + (settings.showsSeconds ? ":ss" : ""))
-        let period = settings.uses24Hour ? "" : Self.format(date, pattern: "a")
         let shift = Int(date.timeIntervalSinceReferenceDate / 300)
         let shifts: [CGSize] = [.zero, CGSize(width: 4, height: -4),
                                CGSize(width: -4, height: -4), CGSize(width: -4, height: 4),
                                CGSize(width: 4, height: 4)]
         let offset = settings.shiftsPosition ? shifts[((shift % shifts.count) + shifts.count) % shifts.count] : .zero
+        return Group {
+            if settings.layout == .split {
+                GeometryReader { geometry in
+                    let gap: CGFloat = isPreview ? 3 : 12
+                    let panelWidth = max(0, (geometry.size.width - gap) / 2)
+                    HStack(spacing: gap) {
+                        if settings.calendarSide == .left {
+                            calendarPanel(at: date, width: panelWidth)
+                        }
+                        clockFace(at: date)
+                            .frame(width: panelWidth)
+                        if settings.calendarSide == .right {
+                            calendarPanel(at: date, width: panelWidth)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding(.horizontal, isPreview ? 4 : 18)
+                .padding(.top, isPreview ? (settings.showsBatteryIndicator ? 20 : 5) : 42)
+                .padding(.bottom, isPreview ? 5 : 60)
+            } else {
+                clockFace(at: date)
+                    .padding(20)
+            }
+        }
+        .foregroundStyle(settings.color.color)
+        .offset(offset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) {
+            if settings.showsBatteryIndicator {
+                ClockBatteryIndicator(showsPercentage: settings.showsBatteryPercentage, compact: isPreview)
+                    .foregroundStyle(settings.color.color)
+                    .offset(offset)
+                    .padding(isPreview ? 5 : 20)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func calendarPanel(at date: Date, width: CGFloat) -> some View {
+        ClockMonthCalendar(date: date)
+            .frame(width: width)
+    }
+
+    private func clockFace(at date: Date) -> some View {
+        let time = Self.format(date, pattern: (settings.uses24Hour ? "HH:mm" : "h:mm")
+                               + (settings.showsSeconds ? ":ss" : ""))
+        let period = settings.uses24Hour ? "" : Self.format(date, pattern: "a")
         return VStack(spacing: 4) {
             if settings.showsDate && settings.datePosition == .above {
                 dateLabel(at: date)
@@ -55,20 +100,9 @@ struct ClockView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.2)
-        .foregroundStyle(settings.color.color)
-        .offset(offset)
-        .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) {
-            if settings.showsBatteryIndicator {
-                ClockBatteryIndicator(showsPercentage: settings.showsBatteryPercentage, compact: isPreview)
-                    .foregroundStyle(settings.color.color)
-                    .offset(offset)
-                    .padding(isPreview ? 5 : 20)
-                    .allowsHitTesting(false)
-            }
-        }
     }
+
     private func dateLabel(at date: Date) -> some View {
         Text(date, format: .dateTime.weekday(.abbreviated)
             .month(settings.showsFullMonthName ? .wide : .abbreviated).day())
@@ -84,6 +118,68 @@ struct ClockView: View {
         return formatter.string(from: date)
     }
 
+}
+
+private struct ClockMonthCalendar: View {
+    let date: Date
+
+    var body: some View {
+        let calendar = Calendar.autoupdatingCurrent
+        if let month = calendar.dateInterval(of: .month, for: date),
+           let days = calendar.range(of: .day, in: .month, for: date) {
+            let firstColumn = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
+            let rowCount = (firstColumn + days.count + 6) / 7
+            let symbols = calendar.veryShortStandaloneWeekdaySymbols
+            let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 2), count: 7)
+            GeometryReader { geometry in
+                let rowHeight = min(36, geometry.size.height / CGFloat(rowCount + 2))
+                let textSize = max(4, min(rowHeight * 0.70, (geometry.size.width / 7) * 0.62))
+                VStack(spacing: 0) {
+                    Text(date, format: .dateTime.month(.wide).year())
+                        .font(.system(size: textSize * 1.2, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(height: rowHeight)
+                        .accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: columns, spacing: 0) {
+                        ForEach(0..<7, id: \.self) { column in
+                            Text(symbols[(calendar.firstWeekday - 1 + column) % 7])
+                                .frame(maxWidth: .infinity)
+                                .frame(height: rowHeight)
+                                .opacity(0.7)
+                                .accessibilityHidden(true)
+                        }
+                        ForEach(0..<(rowCount * 7), id: \.self) { cell in
+                            let index = cell - firstColumn
+                            if (0..<days.count).contains(index),
+                               let day = calendar.date(byAdding: .day, value: index, to: month.start) {
+                                let today = calendar.isDate(day, inSameDayAs: date)
+                                Text(day, format: .dateTime.day())
+                                    .fontWeight(today ? .bold : .regular)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: rowHeight)
+                                    .background {
+                                        if today {
+                                            Circle()
+                                                .strokeBorder(lineWidth: 1)
+                                                .frame(width: rowHeight * 0.85, height: rowHeight * 0.85)
+                                                .opacity(0.8)
+                                        }
+                                    }
+                                    .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                            } else {
+                                Color.clear
+                                    .frame(height: rowHeight)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    }
+                    .font(.system(size: textSize, design: .monospaced))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
 }
 
 private struct ClockBatteryIndicator: View {
