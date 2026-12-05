@@ -49,6 +49,10 @@ struct DeskView: View {
         return display.viewSide == .inner || display.accessoryAvailable
     }
 
+    private var showsAmbientLighting: Bool {
+        display.mode == .lighting || showsExperimentLighting
+    }
+
     private var captureRequested: Bool {
         guard display.mode == .experiment, display.viewSide != .outer,
               display.hingePose != .closed, !showingSettings, cameraSetup == nil,
@@ -75,7 +79,7 @@ struct DeskView: View {
     private var powerRequest: PowerRequest {
         let settings = store.value.display
         let presenting = (active || captureRequested) && !showingSettings && !display.critical
-        let brightness = presenting && (display.mode == .lighting || showsExperimentLighting) && settings.adjustsScreenBrightness
+        let brightness = presenting && showsAmbientLighting && settings.adjustsScreenBrightness
             ? CGFloat(min(settings.screenBrightness, display.thermallyLimited ? 0.30 : 1))
             : nil
         return PowerRequest(awake: presenting && settings.keepAwake,
@@ -97,10 +101,12 @@ struct DeskView: View {
         .background(Color.black.ignoresSafeArea())
         .background(SceneScreenReader(screen: $screen, side: $display.viewSide))
         .overlay {
-            if display.viewSide == .inner || (display.viewSide == .unknown && display.hingeIsOpen) {
-                dimmingLayer(level: store.value.display.innerContentBrightness)
-            } else if display.viewSide == .outer {
-                dimmingLayer(level: store.value.display.outerContentBrightness)
+            if !showsAmbientLighting {
+                if display.viewSide == .inner || (display.viewSide == .unknown && display.hingeIsOpen) {
+                    dimmingLayer(level: store.value.display.innerContentBrightness)
+                } else if display.viewSide == .outer {
+                    dimmingLayer(level: store.value.display.outerContentBrightness)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -347,18 +353,22 @@ struct DeskView: View {
                 guard display.hingePose == .flat, display.viewSide != .outer, horizontal else { return }
             }
 
-            let adjustsOuter = onOuterSurface && vertical
-            let delta = Double(adjustsOuter ? -y : x) / 300
-            let current = adjustsOuter ? store.value.display.outerContentBrightness
-                : store.value.display.innerContentBrightness
-            let level = min(1, max(0.1, current + delta))
-            if adjustsOuter {
+            let level: Double
+            let name: String
+            if onOuterSurface && vertical {
+                level = min(1, max(0.1, store.value.display.outerContentBrightness - Double(y) / 300))
                 store.value.display.outerContentBrightness = level
+                name = "Outer clock brightness"
+            } else if onOuterSurface || showsAmbientLighting {
+                level = min(1, max(0.05, store.value.lighting.intensity + Double(x) / 300))
+                store.value.lighting.intensity = level
+                name = "Light intensity"
             } else {
+                level = min(1, max(0.1, store.value.display.innerContentBrightness + Double(x) / 300))
                 store.value.display.innerContentBrightness = level
+                name = "Inner clock brightness"
             }
 
-            let name = adjustsOuter ? "Outer brightness" : "Inner brightness"
             brightnessFeedback = BrightnessFeedback(onOuterSurface: onOuterSurface,
                 label: name + " " + level.formatted(.percent.precision(.fractionLength(0))))
         }
