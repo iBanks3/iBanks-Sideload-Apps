@@ -270,6 +270,7 @@ struct DeskView: View {
                 Menu {
                     if store.value.clock.layout == .split {
                         Button("Full Clock", systemImage: "clock") { store.value.clock.layout = .full }
+                        Toggle("Show Date Beside Calendar", isOn: $store.value.clock.showsDateInSplitView)
                         Button("Swap Sides", systemImage: "arrow.left.arrow.right") {
                             store.value.clock.calendarSide = store.value.clock.calendarSide == .left ? .right : .left
                         }

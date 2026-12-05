@@ -32,16 +32,19 @@ struct ClockView: View {
         return Group {
             if settings.layout == .split {
                 GeometryReader { geometry in
-                    let gap: CGFloat = isPreview ? 3 : 12
-                    let panelWidth = max(0, (geometry.size.width - gap) / 2)
+                    let gap: CGFloat = isPreview ? 6 : min(32, max(16, geometry.size.width * 0.045))
+                    let usableWidth = max(0, geometry.size.width - gap)
+                    let timeOnly = !settings.showsDateInSplitView
+                    let clockWidth = usableWidth * (timeOnly ? 0.54 : 0.50)
+                    let calendarWidth = usableWidth - clockWidth
                     HStack(spacing: gap) {
                         if settings.calendarSide == .left {
-                            calendarPanel(at: date, width: panelWidth)
+                            calendarPanel(at: date, width: calendarWidth)
                         }
-                        clockFace(at: date)
-                            .frame(width: panelWidth)
+                        clockFace(at: date, showsDate: !timeOnly, emphasizesTime: timeOnly)
+                            .frame(width: clockWidth)
                         if settings.calendarSide == .right {
-                            calendarPanel(at: date, width: panelWidth)
+                            calendarPanel(at: date, width: calendarWidth)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -50,7 +53,7 @@ struct ClockView: View {
                 .padding(.top, isPreview ? (settings.showsBatteryIndicator ? 20 : 5) : 42)
                 .padding(.bottom, isPreview ? 5 : 60)
             } else {
-                clockFace(at: date)
+                clockFace(at: date, showsDate: settings.showsDate)
                     .padding(20)
             }
         }
@@ -73,17 +76,20 @@ struct ClockView: View {
             .frame(width: width)
     }
 
-    private func clockFace(at date: Date) -> some View {
+    private func clockFace(at date: Date, showsDate: Bool, emphasizesTime: Bool = false) -> some View {
+        let digitSize = settings.size * (emphasizesTime ? 1.35 : 1)
+        let digitFont = Font.system(size: digitSize, weight: settings.weight.fontWeight,
+                                    design: settings.style.design)
         let time = Self.format(date, pattern: (settings.uses24Hour ? "HH:mm" : "h:mm")
                                + (settings.showsSeconds ? ":ss" : ""))
         let period = settings.uses24Hour ? "" : Self.format(date, pattern: "a")
         return VStack(spacing: 4) {
-            if settings.showsDate && settings.datePosition == .above {
+            if showsDate && settings.datePosition == .above {
                 dateLabel(at: date)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(time)
-                    .font(.system(size: settings.size, weight: settings.weight.fontWeight, design: settings.style.design))
+                    .font(emphasizesTime ? digitFont.width(.condensed) : digitFont)
                     .monospacedDigit()
                     .contentTransition(settings.animatesDigits && !reduceMotion ? .numericText() : .identity)
                     .animation(settings.animatesDigits && !reduceMotion ? .easeOut(duration: 0.20) : nil, value: time)
@@ -94,7 +100,7 @@ struct ClockView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(settings.uses24Hour ? time : "\(time) \(period)")
-            if settings.showsDate && settings.datePosition == .below {
+            if showsDate && settings.datePosition == .below {
                 dateLabel(at: date)
             }
         }

@@ -22,8 +22,12 @@ struct SettingsView: View {
                     }
                     Toggle("24-hour time", isOn: $store.value.clock.uses24Hour)
                     Toggle("Show seconds", isOn: $store.value.clock.showsSeconds)
-                    Toggle("Show date", isOn: $store.value.clock.showsDate)
-                    if store.value.clock.showsDate {
+                    if store.value.clock.layout == .split {
+                        Toggle("Show Date Beside Calendar", isOn: $store.value.clock.showsDateInSplitView)
+                    } else {
+                        Toggle("Show date", isOn: $store.value.clock.showsDate)
+                    }
+                    if store.value.clock.layout == .split ? store.value.clock.showsDateInSplitView : store.value.clock.showsDate {
                         Picker("Date Position", selection: $store.value.clock.datePosition) {
                             ForEach(ClockDatePosition.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }

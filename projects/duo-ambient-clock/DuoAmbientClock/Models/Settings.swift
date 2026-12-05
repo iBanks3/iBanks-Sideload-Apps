@@ -71,6 +71,12 @@ enum CalendarSide: String, CaseIterable, Codable {
 struct ClockSettings: Codable {
     private var preferredLayout: ClockLayout?
     private var preferredCalendarSide: CalendarSide?
+    private var splitDateEnabled: Bool?
+
+    var showsDateInSplitView: Bool {
+        get { splitDateEnabled ?? showsDate }
+        set { splitDateEnabled = newValue }
+    }
 
     var layout: ClockLayout {
         get { preferredLayout ?? .full }
