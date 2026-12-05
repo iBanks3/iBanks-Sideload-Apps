@@ -191,6 +191,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.12",
+          "buildVersion": "13",
+          "date": "2026-12-05",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.12-b13/DuoAmbientClock-0.1.12-b13-unsigned.ipa",
+          "size": 471138,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Adds a separate Split View date toggle, larger time-only digits, and more space between the clock and calendar."
+        },
+        {
           "version": "0.1.11",
           "buildVersion": "12",
           "date": "2026-12-05",
