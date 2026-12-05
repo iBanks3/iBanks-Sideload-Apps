@@ -40,12 +40,12 @@ jobs:
           mkdir -p build/package/Payload
           cp -R build/device/Build/Products/Release-iphoneos/DuoAmbientClock.app build/package/Payload/
           cd build/package
-          zip -qr ../DuoAmbientClock-0.1.12-b13-unsigned.ipa Payload
-          unzip -t ../DuoAmbientClock-0.1.12-b13-unsigned.ipa
+          zip -qr ../DuoAmbientClock-0.1.13-b14-unsigned.ipa Payload
+          unzip -t ../DuoAmbientClock-0.1.13-b14-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: DuoAmbientClock-unsigned-IPA
-          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.12-b13-unsigned.ipa
+          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.13-b14-unsigned.ipa
           if-no-files-found: error
 
   prerelease:
@@ -63,10 +63,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view duo-ambient-clock-0.1.12-b13 >/dev/null 2>&1; then
+          if gh release view duo-ambient-clock-0.1.13-b14 >/dev/null 2>&1; then
             exit 0
           fi
-          gh release create duo-ambient-clock-0.1.12-b13 DuoAmbientClock-0.1.12-b13-unsigned.ipa \
+          gh release create duo-ambient-clock-0.1.13-b14 DuoAmbientClock-0.1.13-b14-unsigned.ipa \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title 'Duo Ambient Clock 0.1.12 preview (build 13)' \
-            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Adds an independent Split View date toggle, larger time-only digits, and a wider gap between the clock and calendar.'
+            --title 'Duo Ambient Clock 0.1.13 preview (build 14)' \
+            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Consolidates tap controls into a nested Options menu and adds independent brightness gestures for the Duo displays.'

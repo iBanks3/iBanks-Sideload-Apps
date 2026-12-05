@@ -170,6 +170,19 @@ struct LightingPreset: Identifiable, Codable {
 }
 
 struct DisplaySettings: Codable {
+    private var outerDimmingLevel: Double?
+    private var innerDimmingLevel: Double?
+
+    var outerContentBrightness: Double {
+        get { outerDimmingLevel ?? 1 }
+        set { outerDimmingLevel = newValue }
+    }
+
+    var innerContentBrightness: Double {
+        get { innerDimmingLevel ?? 1 }
+        set { innerDimmingLevel = newValue }
+    }
+
     var showsPreview = true
     var keepAwake = true
     var stopWhenFlat = false

@@ -33,6 +33,13 @@ struct DeskView: View {
     @State private var cameraRetry = 0
     @State private var allowsInactiveHandoff = true
     @State private var showsControls = true
+    @State private var brightnessFeedback: BrightnessFeedback?
+
+    private struct BrightnessFeedback: Identifiable {
+        let id = UUID()
+        let onOuterSurface: Bool
+        let label: String
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     private var active: Bool { scenePhase == .active }
@@ -89,8 +96,22 @@ struct DeskView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .background(SceneScreenReader(screen: $screen, side: $display.viewSide))
+        .overlay {
+            if display.viewSide == .inner || (display.viewSide == .unknown && display.hingeIsOpen) {
+                dimmingLayer(level: store.value.display.innerContentBrightness)
+            } else if display.viewSide == .outer {
+                dimmingLayer(level: store.value.display.outerContentBrightness)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture { showsControls.toggle() }
+        .simultaneousGesture(brightnessSwipe(onOuterSurface: false))
+        .overlay(alignment: .top) { brightnessReadout(onOuterSurface: false) }
+        .task(id: brightnessFeedback?.id) {
+            guard let id = brightnessFeedback?.id else { return }
+            try? await Task.sleep(for: .seconds(1.4))
+            if !Task.isCancelled && brightnessFeedback?.id == id { brightnessFeedback = nil }
+        }
         .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
             showsControls.toggle()
         }
@@ -210,8 +231,11 @@ struct DeskView: View {
                 CameraCaptureAccessory(isEnabled: .constant(captureRequested)) {
                     OuterAccessoryLayout {
                         ClockView(settings: store.value.clock, isActive: active)
+                            .overlay { dimmingLayer(level: store.value.display.outerContentBrightness) }
                             .contentShape(Rectangle())
                             .onTapGesture { showsControls.toggle() }
+                            .simultaneousGesture(brightnessSwipe(onOuterSurface: true))
+                            .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
                             .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
                                 showsControls.toggle()
                             }
@@ -227,18 +251,15 @@ struct DeskView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 12) {
-            if display.mode == .experiment {
-                Button { store.value.display.showsPreview.toggle() } label: {
-                    Image(systemName: store.value.display.showsPreview ? "video.fill" : "video.slash")
-                }
-                .accessibilityLabel(store.value.display.showsPreview ? "Hide camera preview" : "Show camera preview")
-                Button("Exit", systemImage: "xmark") {
-                    pausedUntilNextFold = true
-                    display.leaveExperiment()
-                }
-            } else {
-                Menu {
+        Menu {
+            Menu {
+                if display.mode == .experiment {
+                    Toggle("Show Camera Preview", isOn: $store.value.display.showsPreview)
+                    Button("Exit Dual-Display Mode", systemImage: "xmark") {
+                        pausedUntilNextFold = true
+                        display.leaveExperiment()
+                    }
+                } else {
                     Button("Clock", systemImage: "clock") { display.mode = .clock }
                     Button("Ambient Lighting", systemImage: "lightbulb") { display.mode = .lighting }
                     if #available(iOS 27.1, *), display.hasHinge || display.viewSide != .unknown {
@@ -262,9 +283,9 @@ struct DeskView: View {
                             }
                         }
                     }
-                } label: {
-                    Image(systemName: "rectangle.on.rectangle").accessibilityLabel("Display mode")
                 }
+            } label: {
+                Label("Display Mode", systemImage: "rectangle.on.rectangle")
             }
             if display.mode == .clock || display.mode == .experiment {
                 Menu {
@@ -278,18 +299,69 @@ struct DeskView: View {
                         Button("Split View", systemImage: "rectangle.split.2x1") { store.value.clock.layout = .split }
                     }
                 } label: {
-                    Image(systemName: "rectangle.split.2x1")
-                        .accessibilityLabel("Clock layout")
+                    Label("Clock Layout", systemImage: "rectangle.split.2x1")
                 }
             }
-            Button { showingSettings = true } label: { Image(systemName: "gearshape") }
-                .accessibilityLabel("Settings")
+            Button("Settings", systemImage: "gearshape") { showingSettings = true }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.title3.weight(.semibold))
+                .padding(12)
+                .background(.black.opacity(0.72), in: Capsule())
+                .foregroundStyle(.white)
+                .accessibilityLabel("Options")
         }
-        .labelStyle(.iconOnly)
-        .font(.title3)
-        .padding(12)
-        .background(.black.opacity(0.72), in: Capsule())
-        .foregroundStyle(.white)
+    }
+
+    private func dimmingLayer(level: Double) -> some View {
+        Color.black.opacity(1 - level)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func brightnessReadout(onOuterSurface: Bool) -> some View {
+        if let feedback = brightnessFeedback, feedback.onOuterSurface == onOuterSurface {
+            Label(feedback.label, systemImage: "sun.max")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(.black.opacity(0.8), in: Capsule())
+                .foregroundStyle(.white)
+                .padding(.top, 12)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func brightnessSwipe(onOuterSurface: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 24).onEnded { swipe in
+            let x = swipe.translation.width
+            let y = swipe.translation.height
+            let horizontal = abs(x) > abs(y) * 1.2
+            let vertical = abs(y) > abs(x) * 1.2
+            if onOuterSurface {
+                guard display.mode == .experiment, display.hingePose == .folded,
+                      horizontal || vertical else { return }
+            } else {
+                guard display.hingePose == .flat, display.viewSide != .outer, horizontal else { return }
+            }
+
+            let adjustsOuter = onOuterSurface && vertical
+            let delta = Double(adjustsOuter ? -y : x) / 300
+            let current = adjustsOuter ? store.value.display.outerContentBrightness
+                : store.value.display.innerContentBrightness
+            let level = min(1, max(0.1, current + delta))
+            if adjustsOuter {
+                store.value.display.outerContentBrightness = level
+            } else {
+                store.value.display.innerContentBrightness = level
+            }
+
+            let name = adjustsOuter ? "Outer brightness" : "Inner brightness"
+            brightnessFeedback = BrightnessFeedback(onOuterSurface: onOuterSurface,
+                label: name + " " + level.formatted(.percent.precision(.fractionLength(0))))
+        }
     }
 
     private func openCameraSetup(_ setup: CameraSetup) {
