@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.16",
+          "buildVersion": "17",
+          "date": "2026-12-13",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.16-b17/DuoAmbientClock-0.1.16-b17-unsigned.ipa",
+          "size": 564183,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Blend persistent perimeter alerts until tapped. Choose a month, current week or rolling seven days, customize calendar color and week start, and use adaptive portrait and book layouts."
+        },
+        {
           "version": "0.1.15",
           "buildVersion": "16",
           "date": "2026-12-13",
