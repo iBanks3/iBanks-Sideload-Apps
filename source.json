@@ -80,6 +80,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.2",
+          "buildVersion": "54",
+          "date": "2026-12-13",
+          "localizedDescription": "Backup completion automatically retries missing action details for the current session, including failed restore-link lookups. Remaining eligible repairs continue through background recovery when iOS allows. Requires a captured file or usable link. Overnight device testing is pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/shortcuts-time-machine-1.0.2-b54/Shortcuts-Time-Machine-1.0.2-b54-unsigned.ipa",
+          "size": 6404824,
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "1.0.1",
           "buildVersion": "53",
           "date": "2026-12-13",
@@ -353,6 +362,14 @@
     }
   ],
   "news": [
+    {
+      "title": "Shortcuts Time Machine 1.0.2",
+      "identifier": "shortcuts-time-machine-1.0.2-b54",
+      "caption": "Backups now retry missing action details before finishing.",
+      "date": "2026-12-13",
+      "url": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/shortcuts-time-machine-1.0.2-b54",
+      "notify": false
+    },
     {
       "title": "Shortcuts Time Machine 1.0.1",
       "identifier": "shortcuts-time-machine-1.0.1-b53",
