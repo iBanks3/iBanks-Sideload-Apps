@@ -80,6 +80,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.1",
+          "buildVersion": "53",
+          "date": "2026-12-13",
+          "localizedDescription": "Scheduled backups process shortcuts as they arrive. Live Activities indicate delayed progress after five minutes. Same backup changes as build 52, now with a distinct version number. Overnight locked-device testing is pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/shortcuts-time-machine-1.0.1-b53/Shortcuts-Time-Machine-1.0.1-b53-unsigned.ipa",
+          "size": 6380880,
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "1.0",
           "buildVersion": "52",
           "date": "2026-12-13",
@@ -344,6 +353,14 @@
     }
   ],
   "news": [
+    {
+      "title": "Shortcuts Time Machine 1.0.1",
+      "identifier": "shortcuts-time-machine-1.0.1-b53",
+      "caption": "Scheduled backups now process shortcuts as they arrive.",
+      "date": "2026-12-13",
+      "url": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/shortcuts-time-machine-1.0.1-b53",
+      "notify": false
+    },
     {
       "title": "Automation Control 2.13: Dismiss Trigger Notifications",
       "identifier": "automation-control-2.13-b14-dismiss-fix",
