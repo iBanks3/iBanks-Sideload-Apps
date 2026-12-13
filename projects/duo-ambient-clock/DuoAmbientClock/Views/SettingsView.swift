@@ -8,25 +8,16 @@ struct SettingsView: View {
     @State private var selectedPreset: LightingPreset?
     @State private var showingResetConfirmation = false
 
+    @Bindable private var calendar = CalendarPreferences.shared
     @Bindable private var flash = FlashController.shared
 
     var body: some View {
         NavigationStack {
             Form {
                 DisclosureGroup("Clock") {
-                    Picker("Layout", selection: $store.value.clock.layout) {
-                        ForEach(ClockLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    if store.value.clock.layout == .split {
-                        Picker("Calendar Side", selection: $store.value.clock.calendarSide) {
-                            ForEach(CalendarSide.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }
-                    }
                     Toggle("24-hour time", isOn: $store.value.clock.uses24Hour)
                     Toggle("Show seconds", isOn: $store.value.clock.showsSeconds)
-                    if store.value.clock.layout == .split {
-                        Toggle("Show Date Beside Calendar", isOn: $store.value.clock.showsDateInSplitView)
-                    } else {
+                    if store.value.clock.layout != .split {
                         Toggle("Show date", isOn: $store.value.clock.showsDate)
                     }
                     if store.value.clock.layout == .split ? store.value.clock.showsDateInSplitView : store.value.clock.showsDate {
@@ -51,6 +42,33 @@ struct SettingsView: View {
                                   detail: "Changes the size of the time on the outer display.")
                     Toggle("Animate digits", isOn: $store.value.clock.animatesDigits)
                     Toggle("Shift clock position periodically", isOn: $store.value.clock.shiftsPosition)
+                }
+
+                DisclosureGroup("Calendar") {
+                    Picker("Layout", selection: $store.value.clock.layout) {
+                        ForEach(ClockLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    if store.value.clock.layout == .split {
+                        Picker("Calendar Position", selection: $store.value.clock.calendarSide) {
+                            ForEach(CalendarSide.allCases, id: \.self) { Text($0 == .left ? "Left / Top" : "Right / Bottom").tag($0) }
+                        }
+                        Toggle("Show Date Beside Calendar", isOn: $store.value.clock.showsDateInSplitView)
+                    }
+                    Picker("Calendar View", selection: $calendar.range) {
+                        ForEach(CalendarPreferences.RangeChoice.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    if calendar.range == .next {
+                        Text("Today and the following six days.").font(.footnote)
+                    } else {
+                        Picker("Week Starts", selection: $calendar.monday) {
+                            Text("Sunday").tag(false)
+                            Text("Monday").tag(true)
+                        }
+                    }
+                    Toggle("Custom Calendar Color", isOn: $calendar.custom)
+                    if calendar.custom {
+                        ColorPicker("Calendar Color", selection: $calendar.tint, supportsOpacity: false)
+                    }
                 }
 
                 DisclosureGroup("Lighting") {
@@ -107,11 +125,13 @@ struct SettingsView: View {
                     Toggle("Enable Flash", isOn: $flash.enabled)
                     if flash.enabled {
                         ColorPicker("Default Color", selection: $flash.tint, supportsOpacity: false)
+                        Toggle("Persistent Until Tapped", isOn: $flash.persistent)
+                        Text("Persistent alerts blend together until you tap the display. Shortcuts can override this setting.").font(.footnote)
                         Stepper("Flashes: \(flash.count)", value: $flash.count, in: 1...10)
                         Picker("Display", selection: $flash.target) {
                             ForEach(FlashTarget.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
-                        Button("Test Flash") { flash.start() }
+                        Button("Test Flash") { Task { @MainActor in flash.start() } }
                         Text("Current Display follows the outer clock in dual mode. Only visible app displays can flash. Use Flash Perimeter in Shortcuts to override the color for one alert.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
@@ -149,6 +169,7 @@ struct SettingsView: View {
                     defaults.presets = store.value.presets
                     store.value = defaults
                     flash.reset()
+                    calendar.reset()
                 }
             } message: {
                 Text("Restore the default clock, lighting, flash, and display settings. Your saved presets will stay available.")

@@ -5,6 +5,8 @@ struct ClockView: View {
     let settings: ClockSettings
     var isActive = true
     var isPreview = false
+    var book = false
+    private let preferences = CalendarPreferences.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -32,19 +34,19 @@ struct ClockView: View {
         return Group {
             if settings.layout == .split {
                 GeometryReader { geometry in
-                    let gap: CGFloat = isPreview ? 6 : min(32, max(16, geometry.size.width * 0.045))
-                    let usableWidth = max(0, geometry.size.width - gap)
+                    let stacked = !isPreview && geometry.size.height > geometry.size.width
+                    let gap: CGFloat = isPreview ? 6 : (book ? 48 : 28)
+                    let layout = stacked ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
+                    let width = stacked ? geometry.size.width : max(0, (geometry.size.width - gap) / 2)
                     let timeOnly = !settings.showsDateInSplitView
-                    let clockWidth = usableWidth * (timeOnly ? 0.54 : 0.50)
-                    let calendarWidth = usableWidth - clockWidth
-                    HStack(spacing: gap) {
+                    layout {
                         if settings.calendarSide == .left {
-                            calendarPanel(at: date, width: calendarWidth)
+                            calendarPanel(at: date, width: width)
                         }
                         clockFace(at: date, showsDate: !timeOnly, emphasizesTime: timeOnly)
-                            .frame(width: clockWidth)
+                            .frame(width: width)
                         if settings.calendarSide == .right {
-                            calendarPanel(at: date, width: calendarWidth)
+                            calendarPanel(at: date, width: width)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -53,8 +55,14 @@ struct ClockView: View {
                 .padding(.top, isPreview ? (settings.showsBatteryIndicator ? 20 : 5) : 42)
                 .padding(.bottom, isPreview ? 5 : 60)
             } else {
-                clockFace(at: date, showsDate: settings.showsDate)
-                    .padding(20)
+                GeometryReader { proxy in
+                    if !isPreview && proxy.size.height > proxy.size.width * 1.3 {
+                        portraitClock(date, width: proxy.size.width, height: proxy.size.height)
+                    } else {
+                        clockFace(at: date, showsDate: settings.showsDate)
+                    }
+                }
+                .padding(20)
             }
         }
         .foregroundStyle(settings.color.color)
@@ -71,8 +79,35 @@ struct ClockView: View {
         }
     }
 
+    private func portraitClock(_ date: Date, width: CGFloat, height: CGFloat) -> some View {
+        let size = min(width * 0.74, height * 0.31, settings.size * 2)
+        let hour = Self.format(date, pattern: settings.uses24Hour ? "HH" : "h")
+        let minute = Self.format(date, pattern: "mm")
+        return VStack(spacing: 8) {
+            if settings.showsDate && settings.datePosition == .above { dateLabel(at: date) }
+            VStack(spacing: -size * 0.15) {
+                Text(hour)
+                Text(minute)
+            }
+            .font(.system(size: size, weight: settings.weight.fontWeight, design: settings.style.design))
+            .monospacedDigit()
+            .contentTransition(settings.animatesDigits && !reduceMotion ? .numericText() : .identity)
+            .animation(settings.animatesDigits && !reduceMotion ? .easeOut(duration: 0.2) : nil, value: minute)
+            HStack {
+                if settings.showsSeconds { Text(Self.format(date, pattern: "ss")).monospacedDigit() }
+                if !settings.uses24Hour { Text(Self.format(date, pattern: "a")) }
+            }
+            .font(.system(size: size * 0.18, weight: .medium))
+            if settings.showsDate && settings.datePosition == .below { dateLabel(at: date) }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private func calendarPanel(at date: Date, width: CGFloat) -> some View {
-        ClockMonthCalendar(date: date)
+        ClockMonthCalendar(date: date, preferences: preferences)
+            .foregroundStyle(preferences.custom ? preferences.tint : settings.color.color)
             .frame(width: width)
     }
 
@@ -128,10 +163,49 @@ struct ClockView: View {
 
 private struct ClockMonthCalendar: View {
     let date: Date
+    let preferences: CalendarPreferences
+
+    private func week(_ calendar: Calendar) -> some View {
+        let back = (calendar.component(.weekday, from: date) - calendar.firstWeekday + 7) % 7
+        let offset = preferences.range == .current ? -back : 0
+        let days = (0..<7).compactMap {
+            calendar.date(byAdding: .day, value: offset + $0, to: calendar.startOfDay(for: date))
+        }
+        return GeometryReader { proxy in
+            let size = min(32, proxy.size.width / 11, proxy.size.height / 5)
+            VStack(spacing: size * 0.65) {
+                if let first = days.first, let last = days.last {
+                    Text(first.formatted(.dateTime.month(.abbreviated).day()) + " – " + last.formatted(.dateTime.month(.abbreviated).day()))
+                        .font(.system(size: size, weight: .semibold))
+                }
+                HStack(spacing: 0) {
+                    ForEach(days, id: \.self) { day in
+                        VStack(spacing: size * 0.3) {
+                            Text(day, format: .dateTime.weekday(.narrow)).opacity(0.7)
+                            Text(day, format: .dateTime.day())
+                                .frame(width: size * 1.48, height: size * 1.48)
+                                .background {
+                                    if calendar.isDate(day, inSameDayAs: date) {
+                                        Circle().strokeBorder(lineWidth: 1.5)
+                                    }
+                                }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                    }
+                }
+                .font(.system(size: size, weight: .medium, design: .rounded))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
 
     var body: some View {
-        let calendar = Calendar.autoupdatingCurrent
-        if let month = calendar.dateInterval(of: .month, for: date),
+        let calendar = preferences.calendar
+        if preferences.range != .month {
+            week(calendar)
+        } else if let month = calendar.dateInterval(of: .month, for: date),
            let days = calendar.range(of: .day, in: .month, for: date) {
             let firstColumn = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
             let rowCount = (firstColumn + days.count + 6) / 7
@@ -295,5 +369,42 @@ struct OuterAccessoryLayout<Content: View>: View {
     private func updateOrientation() {
         let next = UIDevice.current.orientation
         if next.isPortrait || next.isLandscape { orientation = next }
+    }
+}
+
+@MainActor @Observable
+final class CalendarPreferences {
+    static let shared = CalendarPreferences()
+    enum RangeChoice: String, CaseIterable {
+        case month = "Month"
+        case current = "Current Week"
+        case next = "Next 7 Days"
+    }
+    var range = RangeChoice(rawValue: UserDefaults.standard.string(forKey: "calendar.range") ?? "") ?? .month {
+        didSet { UserDefaults.standard.set(range.rawValue, forKey: "calendar.range") }
+    }
+    var monday = UserDefaults.standard.object(forKey: "calendar.monday") as? Bool ?? (Calendar.current.firstWeekday == 2) {
+        didSet { UserDefaults.standard.set(monday, forKey: "calendar.monday") }
+    }
+    var custom = UserDefaults.standard.bool(forKey: "calendar.custom") {
+        didSet { UserDefaults.standard.set(custom, forKey: "calendar.custom") }
+    }
+    var tint = UserDefaults.standard.data(forKey: "calendar.tint").flatMap {
+        try? JSONDecoder().decode(RGB.self, from: $0)
+    }?.color ?? Color.orange {
+        didSet {
+            if let rgb = RGB(tint) { UserDefaults.standard.set(try? JSONEncoder().encode(rgb), forKey: "calendar.tint") }
+        }
+    }
+    var calendar: Calendar {
+        var result = Calendar.current
+        result.firstWeekday = monday ? 2 : 1
+        return result
+    }
+    func reset() {
+        range = .month
+        monday = Calendar.current.firstWeekday == 2
+        custom = false
+        tint = .orange
     }
 }

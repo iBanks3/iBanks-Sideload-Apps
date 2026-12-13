@@ -91,7 +91,8 @@ struct DeskView: View {
         ZStack {
             switch display.mode {
             case .clock:
-                ClockView(settings: store.value.clock, isActive: active)
+                ClockView(settings: store.value.clock, isActive: active,
+                          book: display.hingePose == .folded && display.viewSide != .outer)
             case .lighting:
                 lighting
             case .experiment:
@@ -111,7 +112,9 @@ struct DeskView: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { showsControls.toggle() }
+        .onTapGesture {
+                if !FlashController.shared.dismissAlert() { showsControls.toggle() }
+            }
         .simultaneousGesture(brightnessSwipe(onOuterSurface: false))
         .overlay(alignment: .top) { brightnessReadout(onOuterSurface: false) }
         .task(id: brightnessFeedback?.id) {
@@ -129,6 +132,7 @@ struct DeskView: View {
         .overlay { perimeter }
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, display: display)
+                .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
                 .overlay { perimeter }
         }
         .sheet(item: $cameraSetup) { setup in
@@ -242,7 +246,9 @@ struct DeskView: View {
                         ClockView(settings: store.value.clock, isActive: active)
                             .overlay { dimmingLayer(level: store.value.display.outerContentBrightness) }
                             .contentShape(Rectangle())
-                            .onTapGesture { showsControls.toggle() }
+                            .onTapGesture {
+                if !FlashController.shared.dismissAlert() { showsControls.toggle() }
+            }
                             .simultaneousGesture(brightnessSwipe(onOuterSurface: true))
                             .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
                             .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
@@ -559,10 +565,11 @@ struct FlashPerimeterIntent: AppIntent {
     }
 
     @Parameter(title: "Color") var color: FlashTint?
+    @Parameter(title: "Persistent") var persistent: Bool?
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        FlashController.shared.start(color?.color)
+        FlashController.shared.start(color?.color, persistent: persistent)
         return .result()
     }
 }
@@ -590,27 +597,59 @@ final class FlashController {
             if let rgb = RGB(tint) { defaults.set(try? JSONEncoder().encode(rgb), forKey: "flash.tint") }
         }
     }
-    private(set) var pulse: Color?
+    var persistent = UserDefaults.standard.bool(forKey: "flash.persistent") {
+        didSet { defaults.set(persistent, forKey: "flash.persistent") }
+    }
+    private(set) var held: [Color] = []
+    private var temporary: [Color] = []
+    private var lit = false
+    var colors: [Color] {
+        lit ? held + temporary.filter { !held.contains($0) } : held
+    }
+
+    func dismissAlert() -> Bool {
+        guard !held.isEmpty else { return false }
+        stop()
+        return true
+    }
     private var sequence: Task<Void, Never>?
+
+    func pauseFlashes() {
+        sequence?.cancel()
+        clearTemporary()
+    }
 
     func stop() {
         sequence?.cancel()
         sequence = nil
-        pulse = nil
+        held.removeAll()
+        clearTemporary()
     }
 
-    func start(_ overrideColor: Color? = nil) {
+    private func clearTemporary() {
+        lit = false
+        temporary.removeAll()
+    }
+
+    func start(_ overrideColor: Color? = nil, persistent override: Bool? = nil) {
         guard enabled, UIApplication.shared.applicationState == .active else { return }
-        stop()
         let color = overrideColor ?? tint
+        if override ?? persistent {
+            if !held.contains(color) { held.append(color) }
+            return
+        }
+        sequence?.cancel()
+        if !temporary.contains(color) { temporary.append(color) }
         let repetitions = min(10, max(1, count))
         sequence = Task {
+            guard !Task.isCancelled else { return }
+            defer { if !Task.isCancelled { clearTemporary() } }
             for _ in 0..<repetitions {
                 guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
-                pulse = color
+                lit = true
                 do {
                     try await Task.sleep(for: .milliseconds(350))
-                    pulse = nil
+                    lit = false
                     try await Task.sleep(for: .milliseconds(450))
                 } catch { return }
             }
@@ -619,6 +658,7 @@ final class FlashController {
 
     func reset() {
         enabled = false
+        persistent = false
         count = 3
         target = .current
         tint = .cyan
@@ -634,16 +674,23 @@ struct FlashBorder: View {
     var body: some View {
         let selected = flash.target == .both || flash.target == (outer ? .outer : .inner)
             || (flash.target == .current && current)
-        RoundedRectangle(cornerRadius: 48, style: .continuous)
-            .strokeBorder(flash.pulse ?? .clear, lineWidth: 9)
-            .shadow(color: flash.pulse ?? .clear, radius: 12)
-            .opacity(selected && flash.pulse != nil ? 1 : 0)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: flash.pulse != nil)
+        let colors = selected ? flash.colors : []
+        let stops = colors + [colors.first ?? .clear]
+        let border = RoundedRectangle(cornerRadius: 48, style: .continuous)
+            .strokeBorder(AngularGradient(colors: stops, center: .center), lineWidth: 9)
+        ZStack {
+            if !colors.isEmpty {
+                border.blur(radius: 10)
+                border
+            }
+        }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: colors)
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
-                flash.stop()
+                flash.pauseFlashes()
             }
     }
 }
