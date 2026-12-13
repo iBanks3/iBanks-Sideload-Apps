@@ -8,10 +8,12 @@ struct SettingsView: View {
     @State private var selectedPreset: LightingPreset?
     @State private var showingResetConfirmation = false
 
+    @Bindable private var flash = FlashController.shared
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("Clock") {
+                DisclosureGroup("Clock") {
                     Picker("Layout", selection: $store.value.clock.layout) {
                         ForEach(ClockLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -51,7 +53,7 @@ struct SettingsView: View {
                     Toggle("Shift clock position periodically", isOn: $store.value.clock.shiftsPosition)
                 }
 
-                Section("Lighting") {
+                DisclosureGroup("Lighting") {
                     Picker("Mode", selection: $store.value.lighting.mode) {
                         ForEach(LightingMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -87,7 +89,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Presets") {
+                DisclosureGroup("Presets") {
                     TextField("Preset name", text: $presetName)
                     Button("Save Clock & Lighting") {
                         let name = presetName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -101,7 +103,21 @@ struct SettingsView: View {
                     .onDelete { store.value.presets.remove(atOffsets: $0) }
                 }
 
-                Section {
+                DisclosureGroup("Perimeter Flash") {
+                    Toggle("Enable Flash", isOn: $flash.enabled)
+                    if flash.enabled {
+                        ColorPicker("Default Color", selection: $flash.tint, supportsOpacity: false)
+                        Stepper("Flashes: \(flash.count)", value: $flash.count, in: 1...10)
+                        Picker("Display", selection: $flash.target) {
+                            ForEach(FlashTarget.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        Button("Test Flash") { flash.start() }
+                        Text("Current Display follows the outer clock in dual mode. Only visible app displays can flash. Use Flash Perimeter in Shortcuts to override the color for one alert.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+
+                DisclosureGroup("Display & Camera") {
                     Toggle("Keep screen awake in foreground", isOn: $store.value.display.keepAwake)
                     Toggle("Adjust screen brightness in lighting mode", isOn: $store.value.display.adjustsScreenBrightness)
                     if store.value.display.adjustsScreenBrightness {
@@ -117,9 +133,7 @@ struct SettingsView: View {
                     LabeledContent("Main display", value: display.viewSide.rawValue.capitalized)
                     LabeledContent("Camera", value: display.cameraStatus.label)
                     LabeledContent("Outer clock", value: display.accessoryAvailable ? "System reports available" : "Unavailable")
-                } header: {
-                    Text("Display")
-                } footer: {
+
                     Text("Start the dual-display experiment from the display menu on iPhone Duo. The system controls when it can present the outer clock.")
                 }
                 Section {
@@ -134,9 +148,10 @@ struct SettingsView: View {
                     var defaults = Settings()
                     defaults.presets = store.value.presets
                     store.value = defaults
+                    flash.reset()
                 }
             } message: {
-                Text("Restore the default clock, lighting, and display settings. Your saved presets will stay available.")
+                Text("Restore the default clock, lighting, flash, and display settings. Your saved presets will stay available.")
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 displayPreview(clock: store.value.clock, lighting: store.value.lighting)

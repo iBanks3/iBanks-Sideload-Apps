@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import AppIntents
 
 @main
 struct DuoAmbientClockApp: App {
@@ -125,8 +126,10 @@ struct DeskView: View {
             if showsControls { controls.padding(16) }
         }
         .statusBarHidden()
+        .overlay { perimeter }
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, display: display)
+                .overlay { perimeter }
         }
         .sheet(item: $cameraSetup) { setup in
             cameraExplanation(for: setup)
@@ -249,11 +252,17 @@ struct DeskView: View {
                                 if showsControls { controls.padding(16) }
                             }
                     }
+                    .overlay { FlashBorder(outer: true, current: true) }
                 }
                 .onAvailabilityChange { available in
                     display.accessoryAvailable = available
                 }
             }
+    }
+
+    private var perimeter: some View {
+        FlashBorder(outer: display.viewSide == .outer,
+                    current: display.viewSide == .outer || !display.accessoryAvailable)
     }
 
     private var controls: some View {
@@ -511,5 +520,130 @@ private struct HingeObserver: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+enum FlashTarget: String, CaseIterable {
+    case current = "Current Display"
+    case inner = "Inner"
+    case outer = "Outer"
+    case both = "Both"
+}
+
+enum FlashTint: String, AppEnum {
+    case red, orange, yellow, green, blue, purple, pink, white
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Flash Color" }
+    static var caseDisplayRepresentations: [Self: DisplayRepresentation] {
+        [.red: "Red", .orange: "Orange", .yellow: "Yellow", .green: "Green",
+         .blue: "Blue", .purple: "Purple", .pink: "Pink", .white: "White"]
+    }
+
+    var color: Color {
+        switch self {
+        case .red: .red
+        case .orange: .orange
+        case .yellow: .yellow
+        case .green: .green
+        case .blue: .blue
+        case .purple: .purple
+        case .pink: .pink
+        case .white: .white
+        }
+    }
+}
+
+struct FlashPerimeterIntent: AppIntent {
+    static var title: LocalizedStringResource { "Flash Perimeter" }
+    static var description: IntentDescription {
+        "Flash the selected display edges while Duo Ambient Clock is visible. Leave Color empty to use Settings."
+    }
+
+    @Parameter(title: "Color") var color: FlashTint?
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        FlashController.shared.start(color?.color)
+        return .result()
+    }
+}
+
+@MainActor @Observable
+final class FlashController {
+    static let shared = FlashController()
+    private let defaults = UserDefaults.standard
+    var enabled = UserDefaults.standard.bool(forKey: "flash.enabled") {
+        didSet {
+            defaults.set(enabled, forKey: "flash.enabled")
+            if !enabled { stop() }
+        }
+    }
+    var count = UserDefaults.standard.object(forKey: "flash.count") as? Int ?? 3 {
+        didSet { defaults.set(count, forKey: "flash.count") }
+    }
+    var target = FlashTarget(rawValue: UserDefaults.standard.string(forKey: "flash.target") ?? "") ?? .current {
+        didSet { defaults.set(target.rawValue, forKey: "flash.target") }
+    }
+    var tint = (UserDefaults.standard.data(forKey: "flash.tint").flatMap {
+        try? JSONDecoder().decode(RGB.self, from: $0)
+    })?.color ?? Color.cyan {
+        didSet {
+            if let rgb = RGB(tint) { defaults.set(try? JSONEncoder().encode(rgb), forKey: "flash.tint") }
+        }
+    }
+    private(set) var pulse: Color?
+    private var sequence: Task<Void, Never>?
+
+    func stop() {
+        sequence?.cancel()
+        sequence = nil
+        pulse = nil
+    }
+
+    func start(_ overrideColor: Color? = nil) {
+        guard enabled, UIApplication.shared.applicationState == .active else { return }
+        stop()
+        let color = overrideColor ?? tint
+        let repetitions = min(10, max(1, count))
+        sequence = Task {
+            for _ in 0..<repetitions {
+                guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+                pulse = color
+                do {
+                    try await Task.sleep(for: .milliseconds(350))
+                    pulse = nil
+                    try await Task.sleep(for: .milliseconds(450))
+                } catch { return }
+            }
+        }
+    }
+
+    func reset() {
+        enabled = false
+        count = 3
+        target = .current
+        tint = .cyan
+    }
+}
+
+struct FlashBorder: View {
+    let outer: Bool
+    let current: Bool
+    private let flash = FlashController.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let selected = flash.target == .both || flash.target == (outer ? .outer : .inner)
+            || (flash.target == .current && current)
+        RoundedRectangle(cornerRadius: 48, style: .continuous)
+            .strokeBorder(flash.pulse ?? .clear, lineWidth: 9)
+            .shadow(color: flash.pulse ?? .clear, radius: 12)
+            .opacity(selected && flash.pulse != nil ? 1 : 0)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: flash.pulse != nil)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                flash.stop()
+            }
     }
 }
