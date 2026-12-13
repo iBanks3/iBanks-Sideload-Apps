@@ -81,6 +81,15 @@
       "versions": [
         {
           "version": "1.0",
+          "buildVersion": "52",
+          "date": "2026-12-13",
+          "localizedDescription": "Scheduled backups now import shortcuts as each one arrives, so fewer items are left for Finish Backup Session. The Live Activity shows a delayed update after five minutes without progress. Locked-device overnight testing is pending.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/shortcuts-time-machine-1.0-b52/Shortcuts-Time-Machine-1.0-b52-unsigned.ipa",
+          "size": 6373554,
+          "minOSVersion": "27.0"
+        },
+        {
+          "version": "1.0",
           "buildVersion": "51",
           "date": "2026-11-18",
           "localizedDescription": "Existing sideloaded build 51. Includes readable action list exports and clear separators between multiple Shortcuts.",
