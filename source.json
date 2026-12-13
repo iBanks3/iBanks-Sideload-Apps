@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.15",
+          "buildVersion": "16",
+          "date": "2026-12-13",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.15-b16/DuoAmbientClock-0.1.15-b16-unsigned.ipa",
+          "size": 525146,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Trigger Flash Perimeter from Shortcuts with an optional color. Choose the display, default color and flash count in the new collapsible settings."
+        },
+        {
           "version": "0.1.14",
           "buildVersion": "15",
           "date": "2026-12-05",
