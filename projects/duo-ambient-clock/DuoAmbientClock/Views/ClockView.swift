@@ -1,6 +1,14 @@
 import SwiftUI
 import UIKit
 
+func displayOffset(at date: Date) -> CGSize {
+    let shift = Int(date.timeIntervalSinceReferenceDate / 300)
+    let shifts: [CGSize] = [.zero, CGSize(width: 4, height: -4),
+                           CGSize(width: -4, height: -4), CGSize(width: -4, height: 4),
+                           CGSize(width: 4, height: 4)]
+    return shifts[((shift % shifts.count) + shifts.count) % shifts.count]
+}
+
 struct ClockView: View {
     let settings: ClockSettings
     var isActive = true
@@ -34,11 +42,7 @@ struct ClockView: View {
     }
 
     private func face(at date: Date) -> some View {
-        let shift = Int(date.timeIntervalSinceReferenceDate / 300)
-        let shifts: [CGSize] = [.zero, CGSize(width: 4, height: -4),
-                               CGSize(width: -4, height: -4), CGSize(width: -4, height: 4),
-                               CGSize(width: 4, height: 4)]
-        let offset = settings.shiftsPosition ? shifts[((shift % shifts.count) + shifts.count) % shifts.count] : .zero
+        let offset = settings.shiftsPosition ? displayOffset(at: date) : .zero
         return Group {
             if settings.layout == .split {
                 GeometryReader { geometry in

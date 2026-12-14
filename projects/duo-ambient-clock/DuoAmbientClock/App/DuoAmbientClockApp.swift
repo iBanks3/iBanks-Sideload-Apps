@@ -121,7 +121,7 @@ struct DeskView: View {
             }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showMusic && !showingSettings && !showsAmbientLighting && active {
-                MusicStrip(reserveMenu: showsControls)
+                MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition)
             }
         }
         .onChange(of: showsExperimentLighting && display.hingePose == .folded && display.accessoryAvailable, initial: true) { _, ready in
@@ -274,7 +274,7 @@ struct DeskView: View {
                 if !FlashController.shared.dismissAlert() { showsControls.toggle() }
             }
                             .safeAreaInset(edge: .bottom, spacing: 0) {
-                                if showMusic && active { MusicStrip(reserveMenu: showsControls) }
+                                if showMusic && active { MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition) }
                             }
                             .simultaneousGesture(brightnessSwipe(onOuterSurface: true))
                             .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
@@ -929,6 +929,9 @@ struct FlashBorder: View {
 
 struct MusicStrip: View {
     let reserveMenu: Bool
+    let shiftsPosition: Bool
+    @State private var shuffled = false
+    @State private var repeatMode: MPMusicRepeatMode = .none
     @State private var item: MPMediaItem?
     @State private var playing = false
     @State private var artwork: UIImage?
@@ -939,52 +942,99 @@ struct MusicStrip: View {
             item = nil
             return
         }
+        shuffled = player.shuffleMode == .songs || player.shuffleMode == .albums
+        repeatMode = player.repeatMode
         playing = player.playbackState == .playing
         item = player.nowPlayingItem
         artwork = item?.artwork?.image(at: CGSize(width: 100, height: 100))
     }
 
+    private func track(_ item: MPMediaItem) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Group {
+                if let artwork {
+                    Image(uiImage: artwork).resizable().scaledToFill()
+                } else {
+                    Image(systemName: "music.note")
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 9))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title ?? "Apple Music").font(.subheadline.bold())
+                Text(item.artist ?? "").font(.caption).foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if item.playbackDuration.isFinite && item.playbackDuration > 0 {
+                TimelineView(.periodic(from: .now, by: playing ? 1 : 3600)) { _ in
+                    let elapsed = player.currentPlaybackTime
+                    let seconds = Int(ceil(max(0, item.playbackDuration - max(0, elapsed))))
+                    Text(String(format: "−%d:%02d", seconds / 60, seconds % 60))
+                        .font(.footnote.monospacedDigit())
+                        .fixedSize()
+                        .accessibilityLabel("Time remaining")
+                        .accessibilityValue("\(seconds) seconds")
+                }
+            }
+        }
+    }
+
+    private var playbackButtons: some View {
+        HStack(spacing: 0) {
+            transport("Shuffle", "shuffle", selected: shuffled) {
+                player.shuffleMode = shuffled ? .off : .songs
+                shuffled = player.shuffleMode == .songs || player.shuffleMode == .albums
+            }
+            .accessibilityValue(shuffled ? "On" : "Off")
+            transport("Previous", "backward.fill") { player.skipToPreviousItem() }
+            transport(playing ? "Pause" : "Play", playing ? "pause.fill" : "play.fill") {
+                if playing { player.pause() } else { player.play() }
+            }
+            transport("Next", "forward.fill") { player.skipToNextItem() }
+            transport("Repeat", repeatMode == .one ? "repeat.1" : "repeat",
+                      selected: repeatMode == .all || repeatMode == .one) {
+                switch repeatMode {
+                case .all: player.repeatMode = .one
+                case .one: player.repeatMode = .none
+                default: player.repeatMode = .all
+                }
+                repeatMode = player.repeatMode
+            }
+            .accessibilityValue(repeatMode == .one ? "One" : repeatMode == .all ? "All" : "Off")
+        }
+    }
+
+    @ViewBuilder
+    private func panel(_ item: MPMediaItem) -> some View {
+        let content = ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                track(item).frame(minWidth: 205, idealWidth: 225, maxWidth: .infinity)
+                playbackButtons
+            }
+            VStack(spacing: 2) {
+                track(item)
+                playbackButtons
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.thinMaterial, in: shape)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if let item {
-                HStack(spacing: 6) {
-                    Group {
-                        if let artwork {
-                            Image(uiImage: artwork).resizable().scaledToFill()
-                        } else {
-                            Image(systemName: "music.note")
-                        }
-                    }
-                    .frame(width: 40, height: 40)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title ?? "Apple Music").font(.subheadline.bold())
-                        HStack(spacing: 4) {
-                            Text(item.artist ?? "").foregroundStyle(.secondary)
-                            Spacer(minLength: 0)
-                            if item.playbackDuration.isFinite && item.playbackDuration > 0 {
-                                TimelineView(.periodic(from: .now, by: playing ? 1 : 3600)) { _ in
-                                    let elapsed = player.currentPlaybackTime
-                                    let seconds = Int(ceil(max(0, item.playbackDuration - max(0, elapsed))))
-                                    Text(String(format: "−%d:%02d", seconds / 60, seconds % 60))
-                                        .monospacedDigit().fixedSize()
-                                }
-                            }
-                        }
-                        .font(.caption)
-                    }
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    transport("Previous", "backward.fill") { player.skipToPreviousItem() }
-                    transport(playing ? "Pause" : "Play", playing ? "pause.fill" : "play.fill") {
-                        if playing { player.pause() } else { player.play() }
-                    }
-                    transport("Next", "forward.fill") { player.skipToNextItem() }
+                TimelineView(.everyMinute) { context in
+                    panel(item)
+                        .offset(shiftsPosition ? displayOffset(at: context.date) : .zero)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
-                .frame(maxWidth: 540)
+                .frame(maxWidth: 600)
                 .padding(.trailing, reserveMenu ? 60 : 0)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 6)
@@ -1004,9 +1054,15 @@ struct MusicStrip: View {
         .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange)) { _ in refresh() }
     }
 
-    private func transport(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+    private func transport(_ label: String, _ symbol: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(selected ? Color.black : Color.white)
+                .frame(width: 32, height: 32)
+                .background(selected ? Color.white : Color.clear, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))

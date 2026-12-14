@@ -46,7 +46,7 @@ struct SettingsView: View {
                                   readout: "\(Int(store.value.clock.size.rounded())) pt",
                                   detail: "Changes the size of the time on the outer display.")
                     Toggle("Animate digits", isOn: $store.value.clock.animatesDigits)
-                    Toggle("Shift clock position periodically", isOn: $store.value.clock.shiftsPosition)
+                    Toggle("Shift clock and music controls periodically", isOn: $store.value.clock.shiftsPosition)
                 }
 
                 NavigationLink {
