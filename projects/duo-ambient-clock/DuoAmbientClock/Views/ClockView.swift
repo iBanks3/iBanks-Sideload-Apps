@@ -6,6 +6,9 @@ struct ClockView: View {
     var isActive = true
     var isPreview = false
     var book = false
+    var notification: AlertSequence? = nil
+    private var illuminated: Bool { notification?.colors.isEmpty == false }
+    private var clockTint: Color { illuminated ? .white : settings.color.color }
     private let preferences = CalendarPreferences.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -20,6 +23,11 @@ struct ClockView: View {
                 TimelineView(.everyMinute) { minute in
                     face(at: minute.date)
                 }
+            }
+        }
+        .background {
+            if let notification {
+                ScreenGlow(sequence: notification, intensity: FlashController.shared.intensity * 0.44)
             }
         }
         .background(Color.black.ignoresSafeArea())
@@ -65,13 +73,13 @@ struct ClockView: View {
                 .padding(20)
             }
         }
-        .foregroundStyle(settings.color.color)
+        .foregroundStyle(clockTint)
         .offset(offset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
             if settings.showsBatteryIndicator {
                 ClockBatteryIndicator(showsPercentage: settings.showsBatteryPercentage, compact: isPreview)
-                    .foregroundStyle(settings.color.color)
+                    .foregroundStyle(clockTint)
                     .offset(offset)
                     .padding(isPreview ? 5 : 20)
                     .allowsHitTesting(false)
@@ -107,7 +115,7 @@ struct ClockView: View {
 
     private func calendarPanel(at date: Date, width: CGFloat) -> some View {
         ClockMonthCalendar(date: date, preferences: preferences)
-            .foregroundStyle(preferences.custom ? preferences.tint : settings.color.color)
+            .foregroundStyle(illuminated ? Color.white : (preferences.custom ? preferences.tint : clockTint))
             .frame(width: width)
     }
 

@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var showingResetConfirmation = false
 
     @Bindable private var calendar = CalendarPreferences.shared
+    @State private var testLight = AlertSequence()
     @Bindable private var flash = FlashController.shared
 
     var body: some View {
@@ -118,29 +119,20 @@ struct SettingsView: View {
                     Text(musicDenied ? "Allow Media & Apple Music access in iOS Settings." : "Start a track in Music to show controls below the clock.")
                         .font(.footnote)
                 }
-                DisclosureGroup("Notification Flash") {
-                    Toggle("Enable Flash", isOn: $flash.enabled)
+                DisclosureGroup("Notification Lighting") {
+                    Toggle("Enable Notifications", isOn: $flash.enabled)
+                        .onChange(of: flash.enabled) { _, enabled in
+                            if !enabled { testLight.stop() }
+                        }
                     if flash.enabled {
-                        ColorPicker("Default Color", selection: $flash.tint, supportsOpacity: false)
-                        Text("Tent Mode").font(.headline)
-                        Picker("Inner Display", selection: $flash.innerStyle) {
-                            ForEach(DisplayAlert.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        labeledSlider("Notification Intensity", value: $flash.intensity, range: 0.05...1,
+                                      readout: flash.intensity.formatted(.percent.precision(.fractionLength(0))),
+                                      detail: "Adjusts notification lighting without changing screen brightness.")
+                        Button("Test Notification") {
+                            testLight.start(.blue, persistent: false, count: 2, glow: true)
+                            flash.trigger(.blue, innerStyle: .fillGlow, outerStyle: .fillGlow, count: 2)
                         }
-                        .pickerStyle(.menu)
-                        Picker("Outer Display", selection: $flash.outerStyle) {
-                            ForEach(DisplayAlert.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.menu)
-                        Text("Glow fades in and out. Persistent colors blend until you tap either display.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                        Stepper("Flashes: \(flash.count)", value: $flash.count, in: 1...10)
-                        Text("Single Display").font(.headline)
-                        Toggle("Persistent Until Tapped", isOn: $flash.persistent)
-                        Picker("Perimeter Display", selection: $flash.target) {
-                            ForEach(FlashTarget.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }
-                        Button("Test Flash") { Task { @MainActor in flash.start() } }
-                        Text("Test Flash uses the active layout. In Shortcuts, leave Persistent blank to use each display’s selected effect.")
+                        Text("Use Trigger Notification Light in Shortcuts to choose the color, effects and flash count.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -284,7 +276,7 @@ struct SettingsView: View {
         return HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Outer clock").font(.caption.weight(.medium))
-                ClockView(settings: scaledClock, isPreview: true)
+                ClockView(settings: scaledClock, isPreview: true, notification: testLight)
                     .frame(maxWidth: .infinity)
                     .frame(height: 82)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -293,6 +285,7 @@ struct SettingsView: View {
                 Text("Inner lighting").font(.caption.weight(.medium))
                 AmbientLightingView(settings: lighting, isActive: true,
                                     thermallyLimited: display.thermallyLimited)
+                    .overlay { ScreenGlow(sequence: testLight, intensity: flash.intensity) }
                     .frame(maxWidth: .infinity)
                     .frame(height: 82)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
