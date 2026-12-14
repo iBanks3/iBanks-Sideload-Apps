@@ -122,19 +122,25 @@ struct SettingsView: View {
                     Toggle("Enable Flash", isOn: $flash.enabled)
                     if flash.enabled {
                         ColorPicker("Default Color", selection: $flash.tint, supportsOpacity: false)
-                        Toggle("Full Inner Screen in Tent Mode", isOn: $flash.fullInner)
-                        if flash.fullInner {
-                            Text("Only active in tent mode. Turn persistence off for a gradual glow.").font(.footnote)
+                        Text("Tent Mode").font(.headline)
+                        Picker("Inner Display", selection: $flash.innerStyle) {
+                            ForEach(DisplayAlert.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
-                        Toggle("Persistent Until Tapped", isOn: $flash.persistent)
-                        Text("Persistent alerts blend together until you tap the display. Shortcuts can override this setting.").font(.footnote)
+                        .pickerStyle(.menu)
+                        Picker("Outer Display", selection: $flash.outerStyle) {
+                            ForEach(DisplayAlert.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        Text("Glow fades in and out. Persistent colors blend until you tap either display.")
+                            .font(.footnote).foregroundStyle(.secondary)
                         Stepper("Flashes: \(flash.count)", value: $flash.count, in: 1...10)
+                        Text("Single Display").font(.headline)
+                        Toggle("Persistent Until Tapped", isOn: $flash.persistent)
                         Picker("Perimeter Display", selection: $flash.target) {
                             ForEach(FlashTarget.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
-                        .disabled(flash.fullInner)
                         Button("Test Flash") { Task { @MainActor in flash.start() } }
-                        Text("Current Display follows the outer clock in dual mode. Only visible app displays can flash. Use Flash Perimeter in Shortcuts to override the color for one alert.")
+                        Text("Test Flash uses the active layout. In Shortcuts, leave Persistent blank to use each display’s selected effect.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }

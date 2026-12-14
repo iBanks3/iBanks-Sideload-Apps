@@ -227,11 +227,6 @@ struct DeskView: View {
         ZStack {
             if showsExperimentLighting {
                 lighting
-                    .overlay {
-                        if display.hingePose == .folded && display.accessoryAvailable {
-                            InnerGlow(intensity: store.value.lighting.intensity)
-                        }
-                    }
             } else {
                 ClockView(settings: store.value.clock, isActive: active)
             }
@@ -264,6 +259,7 @@ struct DeskView: View {
                         if outerSettings {
                             SettingsView(store: store, display: display, close: { outerSettings = false })
                                 .preferredColorScheme(.dark)
+                                .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
                         } else {
                         ClockView(settings: store.value.clock, isActive: active)
                             .overlay { dimmingLayer(level: store.value.display.outerContentBrightness) }
@@ -284,7 +280,7 @@ struct DeskView: View {
                             }
                         }
                     }
-                    .overlay { FlashBorder(outer: true, current: true) }
+                    .overlay { FlashBorder(outer: true, current: true, intensity: store.value.display.outerContentBrightness) }
                 }
                 .onAvailabilityChange { available in
                     display.accessoryAvailable = available
@@ -295,7 +291,8 @@ struct DeskView: View {
 
     private var perimeter: some View {
         FlashBorder(outer: display.viewSide == .outer,
-                    current: display.viewSide == .outer || !display.accessoryAvailable)
+                    current: display.viewSide == .outer || !display.accessoryAvailable,
+                    intensity: showsAmbientLighting ? store.value.lighting.intensity : store.value.display.outerContentBrightness)
     }
 
     private func controls(outer: Bool) -> some View {
@@ -558,6 +555,23 @@ private struct HingeObserver: ViewModifier {
     }
 }
 
+enum DisplayAlert: String, AppEnum, CaseIterable {
+    case off = "Off"
+    case edge = "Perimeter Flash"
+    case edgeGlow = "Perimeter Glow"
+    case edgeHold = "Persistent Perimeter"
+    case fill = "Full Screen Flash"
+    case fillGlow = "Full Screen Glow"
+    case fillHold = "Persistent Full Screen"
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Display Alert" }
+    static var caseDisplayRepresentations: [Self: DisplayRepresentation] {
+        [.off: "Off", .edge: "Perimeter Flash", .edgeGlow: "Perimeter Glow",
+         .edgeHold: "Persistent Perimeter", .fill: "Full Screen Flash",
+         .fillGlow: "Full Screen Glow", .fillHold: "Persistent Full Screen"]
+    }
+}
+
 enum FlashTarget: String, CaseIterable {
     case current = "Current Display"
     case inner = "Inner"
@@ -590,16 +604,19 @@ enum FlashTint: String, AppEnum {
 struct FlashPerimeterIntent: AppIntent {
     static var title: LocalizedStringResource { "Flash Perimeter" }
     static var description: IntentDescription {
-        "Choose full inner lighting in tent mode or the perimeter. Enable Persistent to hold the color until tapped."
+        "Choose separate tent mode effects. Leave either display blank to use its saved style. Persistent overrides both durations."
     }
 
     @Parameter(title: "Color") var color: FlashTint?
-    @Parameter(title: "Full Inner Screen in Tent Mode") var fullInnerScreen: Bool?
+    @Parameter(title: "Inner Display") var innerStyle: DisplayAlert?
+    @Parameter(title: "Outer Display") var outerStyle: DisplayAlert?
+    @Parameter(title: "Full Inner Screen in Tent Mode (Legacy)") var fullInnerScreen: Bool?
     @Parameter(title: "Persistent") var persistent: Bool?
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        FlashController.shared.start(color?.color, persistent: persistent, fullScreen: fullInnerScreen)
+        FlashController.shared.start(color?.color, persistent: persistent, fullScreen: fullInnerScreen,
+                                     innerStyle: innerStyle, outerStyle: outerStyle)
         return .result()
     }
 }
@@ -630,22 +647,46 @@ final class FlashController {
     var persistent = UserDefaults.standard.bool(forKey: "flash.persistent") {
         didSet { defaults.set(persistent, forKey: "flash.persistent") }
     }
-    var fullInner = UserDefaults.standard.bool(forKey: "flash.fullInner") {
-        didSet { defaults.set(fullInner, forKey: "flash.fullInner") }
+    var innerStyle = FlashController.savedStyle(inner: true) {
+        didSet { defaults.set(innerStyle.rawValue, forKey: "flash.innerStyle") }
     }
-    var tentReady = false {
-        didSet { if !tentReady { inner.stop() } }
+    var outerStyle = FlashController.savedStyle(inner: false) {
+        didSet { defaults.set(outerStyle.rawValue, forKey: "flash.outerStyle") }
     }
-    let inner = AlertSequence()
-    let edge = AlertSequence()
-    var hasHeld: Bool { !inner.held.isEmpty || !edge.held.isEmpty }
 
-    func start(_ overrideColor: Color? = nil, persistent override: Bool? = nil, fullScreen: Bool? = nil) {
+    private static func savedStyle(inner: Bool) -> DisplayAlert {
+        let storage = UserDefaults.standard
+        let key = inner ? "flash.innerStyle" : "flash.outerStyle"
+        if let raw = storage.string(forKey: key), let style = DisplayAlert(rawValue: raw) { return style }
+        let hold = storage.bool(forKey: "flash.persistent")
+        if storage.bool(forKey: "flash.fullInner") {
+            return inner ? (hold ? .fillHold : .fillGlow) : .off
+        }
+        let old = FlashTarget(rawValue: storage.string(forKey: "flash.target") ?? "") ?? .current
+        let selected = old == .both || (inner ? old == .inner : old == .outer || old == .current)
+        return selected ? (hold ? .edgeHold : .edge) : .off
+    }
+
+    var tentReady = false {
+        didSet { if oldValue != tentReady { stop() } }
+    }
+    let inner = DisplayEffects()
+    let outer = DisplayEffects()
+    let edge = AlertSequence()
+    var hasHeld: Bool { inner.hasHeld || outer.hasHeld || !edge.held.isEmpty }
+
+    func start(_ overrideColor: Color? = nil, persistent override: Bool? = nil, fullScreen: Bool? = nil,
+               innerStyle: DisplayAlert? = nil, outerStyle: DisplayAlert? = nil) {
         guard enabled, UIApplication.shared.applicationState == .active else { return }
-        let useInner = fullScreen ?? fullInner
-        guard !useInner || tentReady else { return }
-        let sequence = useInner ? inner : edge
-        sequence.start(overrideColor ?? tint, persistent: override ?? persistent, count: count, glow: useInner)
+        let color = overrideColor ?? tint
+        if tentReady {
+            let legacy = fullScreen == true
+            inner.start(innerStyle ?? (legacy ? .fillGlow : self.innerStyle), color: color,
+                        hold: override ?? (legacy ? persistent : nil), count: count)
+            outer.start(outerStyle ?? (legacy ? .off : self.outerStyle), color: color, hold: override, count: count)
+        } else if fullScreen != true && innerStyle == nil && outerStyle == nil {
+            edge.start(color, persistent: override ?? persistent, count: count, glow: false)
+        }
     }
 
     func dismissAlert() -> Bool {
@@ -656,17 +697,20 @@ final class FlashController {
 
     func stop() {
         inner.stop()
+        outer.stop()
         edge.stop()
     }
 
     func pauseFlashes() {
         inner.pauseFlashes()
+        outer.pauseFlashes()
         edge.pauseFlashes()
     }
 
     func reset() {
         enabled = false
-        fullInner = false
+        innerStyle = .off
+        outerStyle = .edge
         persistent = false
         count = 3
         target = .current
@@ -674,10 +718,37 @@ final class FlashController {
     }
 }
 
+@MainActor
+final class DisplayEffects {
+    let border = AlertSequence()
+    let fill = AlertSequence()
+    var hasHeld: Bool { !border.held.isEmpty || !fill.held.isEmpty }
+
+    func start(_ style: DisplayAlert, color: Color, hold: Bool?, count: Int) {
+        guard style != .off else { return }
+        let full = style == .fill || style == .fillGlow || style == .fillHold
+        let persistent = hold ?? (style == .edgeHold || style == .fillHold)
+        let glow = style == .edgeGlow || style == .fillGlow
+        let sequence = full ? fill : border
+        sequence.start(color, persistent: persistent, count: count, glow: glow)
+    }
+
+    func stop() {
+        border.stop()
+        fill.stop()
+    }
+
+    func pauseFlashes() {
+        border.pauseFlashes()
+        fill.pauseFlashes()
+    }
+}
+
 @MainActor @Observable
 final class AlertSequence {
     private(set) var held: [Color] = []
     private var temporary: [Color] = []
+    private(set) var gradual = false
     private var lit = false
     var colors: [Color] {
         lit ? held + temporary.filter { !held.contains($0) } : held
@@ -703,6 +774,7 @@ final class AlertSequence {
     }
 
     func start(_ color: Color, persistent: Bool, count: Int, glow: Bool) {
+        gradual = glow
         if persistent {
             if !held.contains(color) { held.append(color) }
             return
@@ -727,12 +799,13 @@ final class AlertSequence {
 
 }
  
-struct InnerGlow: View {
+struct ScreenGlow: View {
+    let sequence: AlertSequence
     let intensity: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let colors = FlashController.shared.inner.colors
+        let colors = sequence.colors
         ZStack {
             if let first = colors.first {
                 LinearGradient(colors: colors.count == 1 ? [first, first] : colors,
@@ -743,31 +816,37 @@ struct InnerGlow: View {
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: colors)
+        .animation(reduceMotion ? nil : .easeInOut(duration: sequence.gradual ? 0.8 : 0.13), value: colors)
     }
 }
 
 struct FlashBorder: View {
     let outer: Bool
     let current: Bool
+    let intensity: Double
     private let flash = FlashController.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let selected = flash.target == .both || flash.target == (outer ? .outer : .inner)
             || (flash.target == .current && current)
-        let colors = selected ? flash.edge.colors : []
+        let effects = outer ? flash.outer : flash.inner
+        let sequence = flash.tentReady ? effects.border : flash.edge
+        let colors = flash.tentReady || selected ? sequence.colors : []
         let stops = colors + [colors.first ?? .clear]
         let border = RoundedRectangle(cornerRadius: 48, style: .continuous)
             .strokeBorder(AngularGradient(colors: stops, center: .center), lineWidth: 9)
         ZStack {
+            if flash.tentReady {
+                ScreenGlow(sequence: effects.fill, intensity: intensity)
+            }
             if !colors.isEmpty {
                 border.blur(radius: 10)
                 border
             }
         }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: colors)
+            .animation(reduceMotion ? nil : .easeInOut(duration: sequence.gradual ? 0.8 : 0.13), value: colors)
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
