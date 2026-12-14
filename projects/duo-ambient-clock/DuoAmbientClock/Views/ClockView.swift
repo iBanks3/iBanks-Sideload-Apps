@@ -184,11 +184,7 @@ private struct ClockMonthCalendar: View {
                             Text(day, format: .dateTime.weekday(.narrow)).opacity(0.7)
                             Text(day, format: .dateTime.day())
                                 .frame(width: size * 1.48, height: size * 1.48)
-                                .background {
-                                    if calendar.isDate(day, inSameDayAs: date) {
-                                        Circle().strokeBorder(lineWidth: 1.5)
-                                    }
-                                }
+                                .fontWeight(calendar.isDate(day, inSameDayAs: date) ? .black : .regular)
                         }
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
@@ -235,17 +231,10 @@ private struct ClockMonthCalendar: View {
                                let day = calendar.date(byAdding: .day, value: index, to: month.start) {
                                 let today = calendar.isDate(day, inSameDayAs: date)
                                 Text(day, format: .dateTime.day())
-                                    .fontWeight(today ? .bold : .regular)
+                                    .fontWeight(today ? .black : .regular)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: rowHeight)
-                                    .background {
-                                        if today {
-                                            Circle()
-                                                .strokeBorder(lineWidth: 1)
-                                                .frame(width: rowHeight * 0.85, height: rowHeight * 0.85)
-                                                .opacity(0.8)
-                                        }
-                                    }
+
                                     .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
                             } else {
                                 Color.clear
@@ -385,6 +374,10 @@ final class CalendarPreferences {
     }
     var monday = UserDefaults.standard.object(forKey: "calendar.monday") as? Bool ?? (Calendar.current.firstWeekday == 2) {
         didSet { UserDefaults.standard.set(monday, forKey: "calendar.monday") }
+    }
+    var matchesClock: Bool {
+        get { !custom }
+        set { custom = !newValue }
     }
     var custom = UserDefaults.standard.bool(forKey: "calendar.custom") {
         didSet { UserDefaults.standard.set(custom, forKey: "calendar.custom") }

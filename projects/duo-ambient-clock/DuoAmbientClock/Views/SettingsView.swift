@@ -44,31 +44,10 @@ struct SettingsView: View {
                     Toggle("Shift clock position periodically", isOn: $store.value.clock.shiftsPosition)
                 }
 
-                DisclosureGroup("Calendar") {
-                    Picker("Layout", selection: $store.value.clock.layout) {
-                        ForEach(ClockLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    if store.value.clock.layout == .split {
-                        Picker("Calendar Position", selection: $store.value.clock.calendarSide) {
-                            ForEach(CalendarSide.allCases, id: \.self) { Text($0 == .left ? "Left / Top" : "Right / Bottom").tag($0) }
-                        }
-                        Toggle("Show Date Beside Calendar", isOn: $store.value.clock.showsDateInSplitView)
-                    }
-                    Picker("Calendar View", selection: $calendar.range) {
-                        ForEach(CalendarPreferences.RangeChoice.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    if calendar.range == .next {
-                        Text("Today and the following six days.").font(.footnote)
-                    } else {
-                        Picker("Week Starts", selection: $calendar.monday) {
-                            Text("Sunday").tag(false)
-                            Text("Monday").tag(true)
-                        }
-                    }
-                    Toggle("Custom Calendar Color", isOn: $calendar.custom)
-                    if calendar.custom {
-                        ColorPicker("Calendar Color", selection: $calendar.tint, supportsOpacity: false)
-                    }
+                NavigationLink {
+                    calendarSettings
+                } label: {
+                    Label("Calendar", systemImage: "calendar")
                 }
 
                 DisclosureGroup("Lighting") {
@@ -214,6 +193,59 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+    }
+
+    private var calendarSettings: some View {
+        Form {
+            Section("Layout") {
+                Picker("Layout", selection: $store.value.clock.layout) {
+                    ForEach(ClockLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if store.value.clock.layout == .split {
+                    Picker("Calendar Position", selection: $store.value.clock.calendarSide) {
+                        Text("Left / Top").tag(CalendarSide.left)
+                        Text("Right / Bottom").tag(CalendarSide.right)
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Show Date Beside Calendar", isOn: $store.value.clock.showsDateInSplitView)
+                }
+            }
+            Section("Calendar View") {
+                Picker("Calendar View", selection: $calendar.range) {
+                    ForEach(CalendarPreferences.RangeChoice.allCases, id: \.self) {
+                        Text($0.rawValue).tag($0)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                if calendar.range == .next {
+                    Text("Today and the following six days.").font(.footnote)
+                } else {
+                    Text("Week Starts").font(.subheadline)
+                    Picker("Week Starts", selection: $calendar.monday) {
+                        Text("Sunday").tag(false)
+                        Text("Monday").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+            }
+            Section("Color") {
+                Toggle("Match Clock Color", isOn: $calendar.matchesClock)
+                if !calendar.matchesClock {
+                    ColorPicker("Calendar Color", selection: $calendar.tint, supportsOpacity: false)
+                }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            displayPreview(clock: store.value.clock, lighting: store.value.lighting)
+                .padding()
+                .background(.regularMaterial)
+                .allowsHitTesting(false)
+        }
+        .navigationTitle("Calendar")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func displayPreview(clock: ClockSettings, lighting: LightingSettings) -> some View {

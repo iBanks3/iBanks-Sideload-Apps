@@ -132,7 +132,8 @@ struct DeskView: View {
         .overlay { perimeter }
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, display: display)
-                .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
+                .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() },
+                                     including: FlashController.shared.held.isEmpty ? .subviews : .all)
                 .overlay { perimeter }
         }
         .sheet(item: $cameraSetup) { setup in
