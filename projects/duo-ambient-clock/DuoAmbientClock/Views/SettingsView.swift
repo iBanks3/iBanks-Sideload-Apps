@@ -1,8 +1,12 @@
 import SwiftUI
+import MediaPlayer
 
 struct SettingsView: View {
     @Bindable var store: SettingsStore
     let display: DisplayCoordinator
+    var close: (() -> Void)? = nil
+    @AppStorage("music.visible") private var showMusic = false
+    @State private var musicDenied = false
     @Environment(\.dismiss) private var dismiss
     @State private var presetName = ""
     @State private var selectedPreset: LightingPreset?
@@ -100,16 +104,35 @@ struct SettingsView: View {
                     .onDelete { store.value.presets.remove(atOffsets: $0) }
                 }
 
-                DisclosureGroup("Perimeter Flash") {
+                DisclosureGroup("Apple Music") {
+                    Toggle("Show Now Playing", isOn: $showMusic)
+                        .onChange(of: showMusic) { _, enabled in
+                            guard enabled else { return }
+                            MPMediaLibrary.requestAuthorization { status in
+                                Task { @MainActor in
+                                    musicDenied = status != .authorized
+                                    if musicDenied { showMusic = false }
+                                }
+                            }
+                        }
+                    Text(musicDenied ? "Allow Media & Apple Music access in iOS Settings." : "Start a track in Music to show controls below the clock.")
+                        .font(.footnote)
+                }
+                DisclosureGroup("Notification Flash") {
                     Toggle("Enable Flash", isOn: $flash.enabled)
                     if flash.enabled {
                         ColorPicker("Default Color", selection: $flash.tint, supportsOpacity: false)
+                        Toggle("Full Inner Screen in Tent Mode", isOn: $flash.fullInner)
+                        if flash.fullInner {
+                            Text("Only active in tent mode. Turn persistence off for a gradual glow.").font(.footnote)
+                        }
                         Toggle("Persistent Until Tapped", isOn: $flash.persistent)
                         Text("Persistent alerts blend together until you tap the display. Shortcuts can override this setting.").font(.footnote)
                         Stepper("Flashes: \(flash.count)", value: $flash.count, in: 1...10)
-                        Picker("Display", selection: $flash.target) {
+                        Picker("Perimeter Display", selection: $flash.target) {
                             ForEach(FlashTarget.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
+                        .disabled(flash.fullInner)
                         Button("Test Flash") { Task { @MainActor in flash.start() } }
                         Text("Current Display follows the outer clock in dual mode. Only visible app displays can flash. Use Flash Perimeter in Shortcuts to override the color for one alert.")
                             .font(.footnote).foregroundStyle(.secondary)
@@ -147,6 +170,7 @@ struct SettingsView: View {
                     var defaults = Settings()
                     defaults.presets = store.value.presets
                     store.value = defaults
+                    showMusic = false
                     flash.reset()
                     calendar.reset()
                 }
@@ -190,7 +214,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Desk Clock Settings")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { if let close { close() } else { dismiss() } } }
             }
         }
     }

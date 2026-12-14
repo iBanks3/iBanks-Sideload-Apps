@@ -40,12 +40,12 @@ jobs:
           mkdir -p build/package/Payload
           cp -R build/device/Build/Products/Release-iphoneos/DuoAmbientClock.app build/package/Payload/
           cd build/package
-          zip -qr ../DuoAmbientClock-0.1.17-b18-unsigned.ipa Payload
-          unzip -t ../DuoAmbientClock-0.1.17-b18-unsigned.ipa
+          zip -qr ../DuoAmbientClock-0.1.18-b19-unsigned.ipa Payload
+          unzip -t ../DuoAmbientClock-0.1.18-b19-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: DuoAmbientClock-unsigned-IPA
-          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.17-b18-unsigned.ipa
+          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.18-b19-unsigned.ipa
           if-no-files-found: error
 
   prerelease:
@@ -63,10 +63,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view duo-ambient-clock-0.1.17-b18 >/dev/null 2>&1; then
+          if gh release view duo-ambient-clock-0.1.18-b19 >/dev/null 2>&1; then
             exit 0
           fi
-          gh release create duo-ambient-clock-0.1.17-b18 DuoAmbientClock-0.1.17-b18-unsigned.ipa \
+          gh release create duo-ambient-clock-0.1.18-b19 DuoAmbientClock-0.1.18-b19-unsigned.ipa \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title 'Duo Ambient Clock 0.1.17 preview (build 18)' \
-            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Dedicated calendar controls, Match Clock Color and bold highlighting for today.'
+            --title 'Duo Ambient Clock 0.1.18 preview (build 19)' \
+            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Full inner display notification glow, outer display settings and optional Apple Music controls.'

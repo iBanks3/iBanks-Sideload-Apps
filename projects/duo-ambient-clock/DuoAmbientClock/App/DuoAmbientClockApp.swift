@@ -1,6 +1,7 @@
 import AVFoundation
 import SwiftUI
 import AppIntents
+import MediaPlayer
 
 @main
 struct DuoAmbientClockApp: App {
@@ -17,6 +18,8 @@ struct DeskView: View {
     @State private var display = DisplayCoordinator()
     @State private var power = PresentationPower()
     @State private var screen: UIScreen?
+    @State private var outerSettings = false
+    @AppStorage("music.visible") private var showMusic = false
     @State private var showingSettings = false
     @AppStorage("duoAmbientClock.automaticFoldMode") private var automaticFoldMode = false
     @AppStorage("duoAmbientClock.skipCameraExplanation") private var skipCameraExplanation = false
@@ -115,6 +118,15 @@ struct DeskView: View {
         .onTapGesture {
                 if !FlashController.shared.dismissAlert() { showsControls.toggle() }
             }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showMusic && !showingSettings && !showsAmbientLighting && active {
+                MusicStrip(reserveMenu: showsControls)
+            }
+        }
+        .onChange(of: showsExperimentLighting && display.hingePose == .folded && display.accessoryAvailable, initial: true) { _, ready in
+            FlashController.shared.tentReady = ready
+            if !ready { outerSettings = false }
+        }
         .simultaneousGesture(brightnessSwipe(onOuterSurface: false))
         .overlay(alignment: .top) { brightnessReadout(onOuterSurface: false) }
         .task(id: brightnessFeedback?.id) {
@@ -126,14 +138,14 @@ struct DeskView: View {
             showsControls.toggle()
         }
         .overlay(alignment: .bottomTrailing) {
-            if showsControls { controls.padding(16) }
+            if showsControls { controls(outer: false).padding(16) }
         }
         .statusBarHidden()
         .overlay { perimeter }
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, display: display)
                 .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() },
-                                     including: FlashController.shared.held.isEmpty ? .subviews : .all)
+                                     including: !FlashController.shared.hasHeld ? .subviews : .all)
                 .overlay { perimeter }
         }
         .sheet(item: $cameraSetup) { setup in
@@ -215,6 +227,11 @@ struct DeskView: View {
         ZStack {
             if showsExperimentLighting {
                 lighting
+                    .overlay {
+                        if display.hingePose == .folded && display.accessoryAvailable {
+                            InnerGlow(intensity: store.value.lighting.intensity)
+                        }
+                    }
             } else {
                 ClockView(settings: store.value.clock, isActive: active)
             }
@@ -244,25 +261,34 @@ struct DeskView: View {
             .sceneAccessory {
                 CameraCaptureAccessory(isEnabled: .constant(captureRequested)) {
                     OuterAccessoryLayout {
+                        if outerSettings {
+                            SettingsView(store: store, display: display, close: { outerSettings = false })
+                                .preferredColorScheme(.dark)
+                        } else {
                         ClockView(settings: store.value.clock, isActive: active)
                             .overlay { dimmingLayer(level: store.value.display.outerContentBrightness) }
                             .contentShape(Rectangle())
                             .onTapGesture {
                 if !FlashController.shared.dismissAlert() { showsControls.toggle() }
             }
+                            .safeAreaInset(edge: .bottom, spacing: 0) {
+                                if showMusic && active { MusicStrip(reserveMenu: showsControls) }
+                            }
                             .simultaneousGesture(brightnessSwipe(onOuterSurface: true))
                             .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
                             .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
                                 showsControls.toggle()
                             }
                             .overlay(alignment: .bottomTrailing) {
-                                if showsControls { controls.padding(16) }
+                                if showsControls { controls(outer: true).padding(16) }
                             }
+                        }
                     }
                     .overlay { FlashBorder(outer: true, current: true) }
                 }
                 .onAvailabilityChange { available in
                     display.accessoryAvailable = available
+                    if !available { outerSettings = false }
                 }
             }
     }
@@ -272,7 +298,7 @@ struct DeskView: View {
                     current: display.viewSide == .outer || !display.accessoryAvailable)
     }
 
-    private var controls: some View {
+    private func controls(outer: Bool) -> some View {
         Menu {
             Menu {
                 if display.mode == .experiment {
@@ -324,7 +350,9 @@ struct DeskView: View {
                     Label("Clock Layout", systemImage: "rectangle.split.2x1")
                 }
             }
-            Button("Settings", systemImage: "gearshape") { showingSettings = true }
+            Button("Settings", systemImage: "gearshape") {
+                if outer { outerSettings = true } else { showingSettings = true }
+            }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.title3.weight(.semibold))
@@ -562,15 +590,16 @@ enum FlashTint: String, AppEnum {
 struct FlashPerimeterIntent: AppIntent {
     static var title: LocalizedStringResource { "Flash Perimeter" }
     static var description: IntentDescription {
-        "Flash the selected display edges while Duo Ambient Clock is visible. Leave Color empty to use Settings."
+        "Choose full inner lighting in tent mode or the perimeter. Enable Persistent to hold the color until tapped."
     }
 
     @Parameter(title: "Color") var color: FlashTint?
+    @Parameter(title: "Full Inner Screen in Tent Mode") var fullInnerScreen: Bool?
     @Parameter(title: "Persistent") var persistent: Bool?
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        FlashController.shared.start(color?.color, persistent: persistent)
+        FlashController.shared.start(color?.color, persistent: persistent, fullScreen: fullInnerScreen)
         return .result()
     }
 }
@@ -601,6 +630,52 @@ final class FlashController {
     var persistent = UserDefaults.standard.bool(forKey: "flash.persistent") {
         didSet { defaults.set(persistent, forKey: "flash.persistent") }
     }
+    var fullInner = UserDefaults.standard.bool(forKey: "flash.fullInner") {
+        didSet { defaults.set(fullInner, forKey: "flash.fullInner") }
+    }
+    var tentReady = false {
+        didSet { if !tentReady { inner.stop() } }
+    }
+    let inner = AlertSequence()
+    let edge = AlertSequence()
+    var hasHeld: Bool { !inner.held.isEmpty || !edge.held.isEmpty }
+
+    func start(_ overrideColor: Color? = nil, persistent override: Bool? = nil, fullScreen: Bool? = nil) {
+        guard enabled, UIApplication.shared.applicationState == .active else { return }
+        let useInner = fullScreen ?? fullInner
+        guard !useInner || tentReady else { return }
+        let sequence = useInner ? inner : edge
+        sequence.start(overrideColor ?? tint, persistent: override ?? persistent, count: count, glow: useInner)
+    }
+
+    func dismissAlert() -> Bool {
+        guard hasHeld else { return false }
+        stop()
+        return true
+    }
+
+    func stop() {
+        inner.stop()
+        edge.stop()
+    }
+
+    func pauseFlashes() {
+        inner.pauseFlashes()
+        edge.pauseFlashes()
+    }
+
+    func reset() {
+        enabled = false
+        fullInner = false
+        persistent = false
+        count = 3
+        target = .current
+        tint = .cyan
+    }
+}
+
+@MainActor @Observable
+final class AlertSequence {
     private(set) var held: [Color] = []
     private var temporary: [Color] = []
     private var lit = false
@@ -608,11 +683,6 @@ final class FlashController {
         lit ? held + temporary.filter { !held.contains($0) } : held
     }
 
-    func dismissAlert() -> Bool {
-        guard !held.isEmpty else { return false }
-        stop()
-        return true
-    }
     private var sequence: Task<Void, Never>?
 
     func pauseFlashes() {
@@ -632,10 +702,8 @@ final class FlashController {
         temporary.removeAll()
     }
 
-    func start(_ overrideColor: Color? = nil, persistent override: Bool? = nil) {
-        guard enabled, UIApplication.shared.applicationState == .active else { return }
-        let color = overrideColor ?? tint
-        if override ?? persistent {
+    func start(_ color: Color, persistent: Bool, count: Int, glow: Bool) {
+        if persistent {
             if !held.contains(color) { held.append(color) }
             return
         }
@@ -649,20 +717,33 @@ final class FlashController {
                 guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
                 lit = true
                 do {
-                    try await Task.sleep(for: .milliseconds(350))
+                    try await Task.sleep(for: .milliseconds(glow ? 950 : 350))
                     lit = false
-                    try await Task.sleep(for: .milliseconds(450))
+                    try await Task.sleep(for: .milliseconds(glow ? 950 : 450))
                 } catch { return }
             }
         }
     }
 
-    func reset() {
-        enabled = false
-        persistent = false
-        count = 3
-        target = .current
-        tint = .cyan
+}
+ 
+struct InnerGlow: View {
+    let intensity: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let colors = FlashController.shared.inner.colors
+        ZStack {
+            if let first = colors.first {
+                LinearGradient(colors: colors.count == 1 ? [first, first] : colors,
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay(Color.black.opacity(1 - intensity))
+                    .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: colors)
     }
 }
 
@@ -675,7 +756,7 @@ struct FlashBorder: View {
     var body: some View {
         let selected = flash.target == .both || flash.target == (outer ? .outer : .inner)
             || (flash.target == .current && current)
-        let colors = selected ? flash.colors : []
+        let colors = selected ? flash.edge.colors : []
         let stops = colors + [colors.first ?? .clear]
         let border = RoundedRectangle(cornerRadius: 48, style: .continuous)
             .strokeBorder(AngularGradient(colors: stops, center: .center), lineWidth: 9)
@@ -693,5 +774,91 @@ struct FlashBorder: View {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
                 flash.pauseFlashes()
             }
+    }
+}
+
+struct MusicStrip: View {
+    let reserveMenu: Bool
+    @State private var item: MPMediaItem?
+    @State private var playing = false
+    @State private var artwork: UIImage?
+    private var player: MPMusicPlayerController { .systemMusicPlayer }
+
+    private func refresh() {
+        guard MPMediaLibrary.authorizationStatus() == .authorized else {
+            item = nil
+            return
+        }
+        playing = player.playbackState == .playing
+        item = player.nowPlayingItem
+        artwork = item?.artwork?.image(at: CGSize(width: 100, height: 100))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let item {
+                HStack(spacing: 6) {
+                    Group {
+                        if let artwork {
+                            Image(uiImage: artwork).resizable().scaledToFill()
+                        } else {
+                            Image(systemName: "music.note")
+                        }
+                    }
+                    .frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title ?? "Apple Music").font(.subheadline.bold())
+                        HStack(spacing: 4) {
+                            Text(item.artist ?? "").foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
+                            if item.playbackDuration.isFinite && item.playbackDuration > 0 {
+                                TimelineView(.periodic(from: .now, by: playing ? 1 : 3600)) { _ in
+                                    let elapsed = player.currentPlaybackTime
+                                    let seconds = Int(ceil(max(0, item.playbackDuration - max(0, elapsed))))
+                                    Text(String(format: "−%d:%02d", seconds / 60, seconds % 60))
+                                        .monospacedDigit().fixedSize()
+                                }
+                            }
+                        }
+                        .font(.caption)
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    transport("Previous", "backward.fill") { player.skipToPreviousItem() }
+                    transport(playing ? "Pause" : "Play", playing ? "pause.fill" : "play.fill") {
+                        if playing { player.pause() } else { player.play() }
+                    }
+                    transport("Next", "forward.fill") { player.skipToNextItem() }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: 540)
+                .padding(.trailing, reserveMenu ? 60 : 0)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
+            }
+        }
+        .onAppear {
+            guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
+            player.beginGeneratingPlaybackNotifications()
+            refresh()
+        }
+        .onDisappear {
+            if MPMediaLibrary.authorizationStatus() == .authorized {
+                player.endGeneratingPlaybackNotifications()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerNowPlayingItemDidChange)) { _ in refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange)) { _ in refresh() }
+    }
+
+    private func transport(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
     }
 }
