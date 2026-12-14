@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.17",
+          "buildVersion": "18",
+          "date": "2026-12-14",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.17-b18/DuoAmbientClock-0.1.17-b18-unsigned.ipa",
+          "size": 577708,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Dedicated Calendar settings, Match Clock Color and bold dates for today in monthly and weekly views."
+        },
+        {
           "version": "0.1.16",
           "buildVersion": "17",
           "date": "2026-12-13",
