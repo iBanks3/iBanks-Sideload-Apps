@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.19",
+          "buildVersion": "20",
+          "date": "2026-12-14",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.19-b20/DuoAmbientClock-0.1.19-b20-unsigned.ipa",
+          "size": 626342,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Choose independent perimeter or full screen alerts for each tent display in Settings and Shortcuts. Includes outer display settings and optional Apple Music controls."
+        },
+        {
           "version": "0.1.17",
           "buildVersion": "18",
           "date": "2026-12-14",
