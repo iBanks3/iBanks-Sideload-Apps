@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.21",
+          "buildVersion": "22",
+          "date": "2026-12-14",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.21-b22/DuoAmbientClock-0.1.21-b22-unsigned.ipa",
+          "size": 650531,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Apple Music controls now include shuffle, repeat, centered remaining time, periodic position shifting and Liquid Glass on iOS 26 and later."
+        },
+        {
           "version": "0.1.20",
           "buildVersion": "21",
           "date": "2026-12-14",
