@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.20",
+          "buildVersion": "21",
+          "date": "2026-12-14",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.20-b21/DuoAmbientClock-0.1.20-b21-unsigned.ipa",
+          "size": 632353,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Choose colors, display effects and flash count in Trigger Notification Light. Full-screen alerts illuminate the background behind the clock and calendar. Settings now includes notification intensity and a test button."
+        },
+        {
           "version": "0.1.19",
           "buildVersion": "20",
           "date": "2026-12-14",
