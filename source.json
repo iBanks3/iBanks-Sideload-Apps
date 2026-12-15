@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.27",
+          "buildVersion": "28",
+          "date": "2026-12-15",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.27-b28/DuoAmbientClock-0.1.27-b28-unsigned.ipa",
+          "size": 788320,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Larger album art in the mini player, Split View and full screen. A smaller expand button sits on the cover in larger layouts. Tap the artwork to restore the clock and calendar."
+        },
+        {
           "version": "0.1.26",
           "buildVersion": "27",
           "date": "2026-12-15",
