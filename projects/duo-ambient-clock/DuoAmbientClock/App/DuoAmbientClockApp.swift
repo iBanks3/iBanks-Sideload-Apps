@@ -319,7 +319,7 @@ struct DeskView: View {
             Button("Test Notifications", systemImage: "lightbulb.max") {
                 flash.testing = true
             }
-            Button(showMusic ? "Hide Music Player" : "Show Music Player",
+            Button(showMusic ? "Hide Apple Music" : "Show Apple Music",
                    systemImage: showMusic ? "rectangle.slash" : "music.note") {
                 if showMusic {
                     expandedMusic = false
@@ -334,7 +334,7 @@ struct DeskView: View {
             }
             Menu {
                 if display.mode == .experiment {
-                    Toggle("Show Camera Preview", isOn: $store.value.display.showsPreview)
+                    Toggle(isOn: $store.value.display.showsPreview) { Label("Show Camera Preview", systemImage: "camera.viewfinder") }
                     Button("Exit Dual-Display Mode", systemImage: "xmark") {
                         pausedUntilNextFold = true
                         display.leaveExperiment()
@@ -371,7 +371,7 @@ struct DeskView: View {
                 Menu {
                     if store.value.clock.layout == .split {
                         Button("Full Clock", systemImage: "clock") { store.value.clock.layout = .full }
-                        Toggle("Show Date Beside Calendar", isOn: $store.value.clock.showsDateInSplitView)
+                        Toggle(isOn: $store.value.clock.showsDateInSplitView) { Label("Show Date Beside Calendar", systemImage: "calendar") }
                         Button("Swap Sides", systemImage: "arrow.left.arrow.right") {
                             store.value.clock.calendarSide = store.value.clock.calendarSide == .left ? .right : .left
                         }
@@ -463,7 +463,7 @@ struct DeskView: View {
                     if setup == .automatic {
                         Text("After setup, partially fold your iPhone Duo to start the clock and ambient lighting.")
                     }
-                    Toggle("Don’t show again", isOn: $rememberCameraApproval)
+                    Toggle(isOn: $rememberCameraApproval) { Label("Don’t show again", systemImage: "eye.slash") }
                     if display.cameraStatus == .denied {
                         Text("Allow camera access in iOS Settings, then try again.")
                             .foregroundStyle(.secondary)
@@ -474,11 +474,11 @@ struct DeskView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { cameraSetup = nil }
+                    Button("Cancel", systemImage: "xmark") { cameraSetup = nil }
                         .disabled(requestingCameraPermission)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Continue") { Task { await approveCamera(for: setup) } }
+                    Button("Continue", systemImage: "arrow.right") { Task { await approveCamera(for: setup) } }
                         .disabled(requestingCameraPermission)
                 }
             }
@@ -1242,19 +1242,19 @@ struct NotificationTestPanel: View {
     private func options(_ name: String, surface: Binding<NotificationSurface>,
                          effect: Binding<NotificationEffect>) -> some View {
         Menu {
-            Picker("Area", selection: surface) {
-                Text("Off").tag(NotificationSurface.off)
-                Text("Perimeter").tag(NotificationSurface.perimeter)
-                Text("Full Screen").tag(NotificationSurface.fullScreen)
-            }
-            Picker("Effect", selection: effect) {
-                Text("Flash").tag(NotificationEffect.flash)
-                Text("Glow").tag(NotificationEffect.glow)
-                Text("Persistent").tag(NotificationEffect.persistent)
-            }
+            Picker(selection: surface) {
+                Label("Off", systemImage: "circle.slash").tag(NotificationSurface.off)
+                Label("Perimeter", systemImage: "rectangle").tag(NotificationSurface.perimeter)
+                Label("Full Screen", systemImage: "rectangle.fill").tag(NotificationSurface.fullScreen)
+            } label: { Label("Area", systemImage: "rectangle") }
+            Picker(selection: effect) {
+                Label("Flash", systemImage: "bolt").tag(NotificationEffect.flash)
+                Label("Glow", systemImage: "sun.max").tag(NotificationEffect.glow)
+                Label("Persistent", systemImage: "infinity").tag(NotificationEffect.persistent)
+            } label: { Label("Effect", systemImage: "sparkles") }
         } label: {
             VStack(spacing: 2) {
-                Text(name).font(.caption.bold())
+                Label(name, systemImage: name == "Inner" ? "book" : "iphone").font(.caption.bold())
                 let area = surface.wrappedValue == .fullScreen ? "Full" : "Edge"
                 Text(surface.wrappedValue == .off ? "Off" : area + " · " + effect.wrappedValue.rawValue.capitalized)
                     .font(.caption2)
@@ -1273,11 +1273,11 @@ struct NotificationTestPanel: View {
             VStack(spacing: 0) {
                 HStack {
                     Menu {
-                        Picker("Color", selection: $flash.test.tint) {
+                        Picker(selection: $flash.test.tint) {
                             ForEach(FlashTint.allCases, id: \.self) { tint in
-                                Text(tint.rawValue.capitalized).tag(tint)
+                                Label(tint.rawValue.capitalized, systemImage: "circle.fill").foregroundStyle(tint.color).tag(tint)
                             }
-                        }
+                        } label: { Label("Color", systemImage: "paintpalette") }
                     } label: {
                         Circle().fill(flash.test.tint.color).frame(width: 23, height: 23)
                             .frame(width: 44, height: 44)
@@ -1295,14 +1295,14 @@ struct NotificationTestPanel: View {
                 }
                 HStack {
                     Menu {
-                        Picker("Flash Count", selection: $flash.test.count) {
-                            ForEach(1...10, id: \.self) { Text(String($0)).tag($0) }
-                        }
+                        Picker(selection: $flash.test.count) {
+                            ForEach(1...10, id: \.self) { Label(String($0), systemImage: "number").tag($0) }
+                        } label: { Label("Flash Count", systemImage: "number") }
                     } label: { Text("\(flash.test.count)×").frame(width: 44, height: 44) }
-                    Button("Tap to Test") { flash.runTest() }
+                    Button("Tap to Test", systemImage: "hand.tap") { flash.runTest() }
                     Spacer()
-                    Button("Clear") { flash.clearTest() }
-                    Button("Done") { flash.endTesting() }.bold().padding(.leading, 6)
+                    Button("Clear", systemImage: "eraser") { flash.clearTest() }.labelStyle(.iconOnly)
+                    Button("Done", systemImage: "checkmark") { flash.endTesting() }.bold().padding(.leading, 6)
                 }
                 .font(.subheadline)
             }
