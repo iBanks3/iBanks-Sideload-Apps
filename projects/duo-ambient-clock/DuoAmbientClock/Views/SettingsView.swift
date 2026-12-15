@@ -67,7 +67,7 @@ struct SettingsView: View {
 
                 DisclosureGroup {
                     Picker(selection: $store.value.lighting.mode) {
-                        ForEach(LightingMode.allCases, id: \.self) { Label($0.rawValue, systemImage: "textformat").tag($0) }
+                        ForEach(LightingMode.allCases, id: \.self) { Label($0.rawValue, systemImage: "lightbulb.led").tag($0) }
                     } label: { Label("Mode", systemImage: "lightbulb.led") }
                     if !store.value.lighting.mode.isAnimated {
                         Toggle(isOn: $store.value.lighting.sweepsStaticLight) {
