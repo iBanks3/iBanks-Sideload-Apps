@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.24",
+          "buildVersion": "25",
+          "date": "2026-12-15",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.24-b25/DuoAmbientClock-0.1.24-b25-unsigned.ipa",
+          "size": 736653,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Adds startup checks for unavailable Music tracks and playback times. Show or hide the player from the ellipsis menu. Tap artwork to expand playback controls and tap again to return to the clock."
+        },
+        {
           "version": "0.1.23",
           "buildVersion": "24",
           "date": "2026-12-15",
