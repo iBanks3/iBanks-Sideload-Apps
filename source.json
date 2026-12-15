@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.26",
+          "buildVersion": "27",
+          "date": "2026-12-15",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.26-b27/DuoAmbientClock-0.1.26-b27-unsigned.ipa",
+          "size": 788002,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Open Test Notifications from the ellipsis menu. Choose a color, display effects and flash count, swap sides and tap to preview without running a Shortcut. Revised Apple Music startup to address a first-launch crash."
+        },
+        {
           "version": "0.1.25",
           "buildVersion": "26",
           "date": "2026-12-15",
