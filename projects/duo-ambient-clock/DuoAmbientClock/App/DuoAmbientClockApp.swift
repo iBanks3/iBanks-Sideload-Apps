@@ -935,7 +935,7 @@ struct MusicStrip: ViewModifier {
         repeatMode = player.repeatMode
         if item != track || artwork == nil {
             let art = current.artwork
-            artwork = art?.image(at: CGSize(width: 600, height: 600))
+            artwork = art?.image(at: CGSize(width: 1200, height: 1200))
             item = track
         }
     }
@@ -975,7 +975,7 @@ struct MusicStrip: ViewModifier {
                 }
             }
             .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: min(24, size * 0.22)))
+            .clipShape(RoundedRectangle(cornerRadius: min(24, max(12, size * 0.15))))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(expanded ? "Return to clock and mini player" : (split ? "Show music instead of calendar" : "Expand music player"))
@@ -1012,7 +1012,7 @@ struct MusicStrip: ViewModifier {
 
     private func track(_ item: Track) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            cover(size: 40)
+            cover(size: 54)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title ?? "Apple Music").font(.subheadline.bold())
                 Text(item.artist ?? "").font(.caption).foregroundStyle(.secondary)
@@ -1060,9 +1060,10 @@ struct MusicStrip: ViewModifier {
                 playbackButtons
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        .padding(.leading, 5)
+        .padding(.trailing, 9)
+        .padding(.vertical, 5)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         if #available(iOS 26.0, *) {
             content.glassEffect(.regular, in: shape)
                 .overlay {
@@ -1082,9 +1083,12 @@ struct MusicStrip: ViewModifier {
             fullScreen = !isFull
         } label: {
             Image(systemName: isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                .font(.body.weight(.semibold))
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(.black.opacity(0.56), in: Circle())
                 .frame(width: 44, height: 44)
-                .background(.thinMaterial, in: Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isFull ? "Return to split player" : "Full screen player")
@@ -1092,13 +1096,16 @@ struct MusicStrip: ViewModifier {
 
     private func splitPlayer(_ item: Track, size: CGSize) -> some View {
         let compact = size.height < 235
-        let side = compact ? min(76, max(44, size.height - 92))
-                           : min(size.width * 0.58, size.height - 142, 230)
-        let layout = compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 8))
-        return VStack(spacing: compact ? 4 : 8) {
+        let side = compact ? min(118, size.width * 0.4, max(44, size.height - 74))
+                           : max(44, min(size.width, size.height - 122))
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 5))
+        return VStack(spacing: 5) {
             layout {
                 cover(size: side)
-                VStack(alignment: compact ? .leading : .center, spacing: 3) {
+                    .overlay(alignment: .bottomTrailing) {
+                        if !compact { expandButton(false) }
+                    }
+                VStack(alignment: compact ? .leading : .center, spacing: 1) {
                     Text(item.title ?? "Apple Music").font(.headline)
                     Text(item.artist ?? "").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -1106,26 +1113,27 @@ struct MusicStrip: ViewModifier {
                 .frame(maxWidth: .infinity, alignment: compact ? .leading : .center)
                 if compact { expandButton(false) }
             }
-            .overlay(alignment: .topTrailing) {
-                if !compact { expandButton(false) }
-            }
             progress(item, detailed: true)
+                .frame(maxWidth: 390)
             playbackButtons
                 .background(.thinMaterial, in: Capsule())
         }
-        .frame(maxWidth: 390)
         .frame(width: size.width, height: size.height)
         .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
     }
 
     private func fullPlayer(_ item: Track, offset: CGSize) -> some View {
         GeometryReader { proxy in
-            let wide = proxy.size.width > proxy.size.height
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 20))
-            let side = wide ? min(proxy.size.height * 0.8, proxy.size.width * 0.39)
-                            : min(proxy.size.width * 0.82, proxy.size.height * 0.46)
+            let wide = proxy.size.width > proxy.size.height && proxy.size.width >= 500
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 14))
+            let side = max(44, wide
+                ? min(proxy.size.height - 28, proxy.size.width * 0.49, proxy.size.width - 350)
+                : min(proxy.size.width - 40, proxy.size.height - 216))
             layout {
                 cover(size: side)
+                    .overlay(alignment: .bottomTrailing) {
+                        if split { expandButton(true) }
+                    }
                 VStack(spacing: 14) {
                     VStack(spacing: 4) {
                         Text(item.title ?? "Apple Music")
@@ -1144,9 +1152,6 @@ struct MusicStrip: ViewModifier {
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .offset(offset)
-        }
-        .overlay(alignment: .topTrailing) {
-            if split { expandButton(true).padding(8) }
         }
         .background {
             ScreenGlow(sequence: notification, intensity: FlashController.shared.intensity * 0.44)

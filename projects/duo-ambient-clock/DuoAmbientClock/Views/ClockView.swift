@@ -89,7 +89,7 @@ struct ClockView: View {
                 }
                 .padding(.horizontal, isPreview ? 4 : 18)
                 .padding(.top, isPreview ? (settings.showsBatteryIndicator ? 20 : 5) : 42)
-                .padding(.bottom, isPreview ? 5 : 60)
+                .padding(.bottom, isPreview ? 5 : (musicInCalendar ? 36 : 60))
             } else {
                 GeometryReader { proxy in
                     if !style.analog && !isPreview && proxy.size.height > proxy.size.width * 1.3 {
