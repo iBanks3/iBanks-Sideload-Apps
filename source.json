@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.23",
+          "buildVersion": "24",
+          "date": "2026-12-15",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.23-b24/DuoAmbientClock-0.1.23-b24-unsigned.ipa",
+          "size": 696427,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Updated outer clock swipe handling and display-shaped notification borders. Neon glow shows whole percentages. Replace any saved Flash Perimeter actions with Trigger Notification Light."
+        },
+        {
           "version": "0.1.22",
           "buildVersion": "23",
           "date": "2026-12-15",
