@@ -127,7 +127,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                    Text(musicDenied ? "Allow Media & Apple Music access in iOS Settings." : "Start a track in Music to show controls below the clock.")
+                    Text(musicDenied ? "Allow Media & Apple Music access in iOS Settings." : "Start a track in Music, then tap its artwork to expand the player or return to the clock.")
                         .font(.footnote)
                 }
                 DisclosureGroup("Notification Lighting") {

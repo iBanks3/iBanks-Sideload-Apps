@@ -2,6 +2,7 @@ import AVFoundation
 import SwiftUI
 import AppIntents
 import MediaPlayer
+import Combine
 
 @main
 struct DuoAmbientClockApp: App {
@@ -20,6 +21,8 @@ struct DeskView: View {
     @State private var screen: UIScreen?
     @State private var outerSettings = false
     @AppStorage("music.visible") private var showMusic = false
+    @State private var expandedMusic = false
+    @State private var musicDenied = false
     @State private var showingSettings = false
     @AppStorage("duoAmbientClock.automaticFoldMode") private var automaticFoldMode = false
     @AppStorage("duoAmbientClock.skipCameraExplanation") private var skipCameraExplanation = false
@@ -119,10 +122,14 @@ struct DeskView: View {
         .onTapGesture {
                 if !FlashController.shared.dismissAlert() { showsControls.toggle() }
             }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showMusic && !showingSettings && !showsAmbientLighting && active {
-                MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance)
-            }
+        .modifier(MusicStrip(enabled: showMusic && !showingSettings && !showsAmbientLighting && active,
+                             expanded: $expandedMusic, reserveMenu: showsControls,
+                             shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance,
+                             notification: FlashController.shared.mainEffects.fill))
+        .alert("Apple Music access needed", isPresented: $musicDenied) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Allow Media & Apple Music access in iOS Settings to use the player.")
         }
         .onChange(of: showsExperimentLighting && display.hingePose == .folded && display.accessoryAvailable, initial: true) { _, ready in
             FlashController.shared.tentReady = ready
@@ -243,7 +250,7 @@ struct DeskView: View {
                 CameraPreviewView(session: display.camera.session)
                     .frame(width: 100, height: 100)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .opacity(showsExperimentLighting && store.value.display.showsPreview && display.cameraStatus == .running ? 1 : 0)
+                    .opacity(showsExperimentLighting && !expandedMusic && store.value.display.showsPreview && display.cameraStatus == .running ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .padding(16)
@@ -278,9 +285,10 @@ struct DeskView: View {
                                     }
                                     .accessibilityHidden(true)
                             }
-                            .safeAreaInset(edge: .bottom, spacing: 0) {
-                                if showMusic && active { MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance) }
-                            }
+                            .modifier(MusicStrip(enabled: showMusic && active, expanded: $expandedMusic,
+                                                 reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition,
+                                                 appearance: store.value.clock.appearance,
+                                                 notification: FlashController.shared.outer.fill))
                             .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
                             .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
                                 showsControls.toggle()
@@ -305,6 +313,19 @@ struct DeskView: View {
 
     private func controls(outer: Bool) -> some View {
         Menu {
+            Button(showMusic ? "Hide Music Player" : "Show Music Player",
+                   systemImage: showMusic ? "rectangle.slash" : "music.note") {
+                if showMusic {
+                    expandedMusic = false
+                    showMusic = false
+                } else {
+                    Task { @MainActor in
+                        let status = await MPMediaLibrary.requestAuthorization()
+                        showMusic = status == .authorized
+                        musicDenied = !showMusic
+                    }
+                }
+            }
             Menu {
                 if display.mode == .experiment {
                     Toggle("Show Camera Preview", isOn: $store.value.display.showsPreview)
@@ -833,10 +854,14 @@ struct FlashBorder: View {
     }
 }
 
-struct MusicStrip: View {
+struct MusicStrip: ViewModifier {
+    let enabled: Bool
+    @Binding var expanded: Bool
     let reserveMenu: Bool
     let shiftsPosition: Bool
     let appearance: FaceAppearance
+    let notification: AlertSequence
+    @State private var observing = false
     @State private var shuffled = false
     @State private var repeatMode: MPMusicRepeatMode = .none
     @State private var item: MPMediaItem?
@@ -845,45 +870,108 @@ struct MusicStrip: View {
     private var player: MPMusicPlayerController { .systemMusicPlayer }
 
     private func refresh() {
-        guard MPMediaLibrary.authorizationStatus() == .authorized else {
+        guard enabled, MPMediaLibrary.authorizationStatus() == .authorized,
+              let current = player.nowPlayingItem else {
             item = nil
+            artwork = nil
+            expanded = false
             return
         }
+        item = current
+        playing = player.playbackState == .playing
         shuffled = player.shuffleMode == .songs || player.shuffleMode == .albums
         repeatMode = player.repeatMode
-        playing = player.playbackState == .playing
-        item = player.nowPlayingItem
-        artwork = item?.artwork?.image(at: CGSize(width: 100, height: 100))
+        artwork = current.artwork?.image(at: CGSize(width: 600, height: 600))
     }
 
-    private func track(_ item: MPMediaItem) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+    private func connect() async {
+        guard enabled, MPMediaLibrary.authorizationStatus() == .authorized else { return }
+        // Let the foreground scene settle before contacting Music after a cold launch.
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
+        refresh()
+        while item == nil {
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, MPMediaLibrary.authorizationStatus() == .authorized else { return }
+            refresh()
+        }
+        guard !Task.isCancelled else { return }
+        observing = true
+        player.beginGeneratingPlaybackNotifications()
+        refresh()
+    }
+
+    private func disconnect() {
+        if observing {
+            observing = false
+            player.endGeneratingPlaybackNotifications()
+        }
+        item = nil
+        artwork = nil
+        expanded = false
+    }
+
+    private func cover(size: CGFloat) -> some View {
+        Button {
+            expanded.toggle()
+        } label: {
             Group {
                 if let artwork {
                     Image(uiImage: artwork).resizable().scaledToFill()
                 } else {
                     Image(systemName: "music.note")
+                        .font(.system(size: size * 0.4))
+                        .frame(width: size, height: size)
+                        .background(.thinMaterial)
                 }
             }
-            .frame(width: 40, height: 40)
-            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: min(24, size * 0.22)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(expanded ? "Return to clock" : "Expand music player")
+    }
+
+    private func timeLabel(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0, seconds < Double(Int32.max) else { return "–:––" }
+        let value = Int(seconds)
+        return String(format: "%d:%02d", value / 60, value % 60)
+    }
+
+    @ViewBuilder
+    private func progress(_ item: MPMediaItem, detailed: Bool) -> some View {
+        let duration = item.playbackDuration
+        if duration.isFinite && duration > 0 && duration < Double(Int32.max) {
+            TimelineView(.periodic(from: .now, by: playing ? 1 : 3600)) { _ in
+                let position = player.currentPlaybackTime
+                let valid = position.isFinite && position >= 0
+                let elapsed = valid ? min(position, duration) : 0
+                HStack(spacing: 10) {
+                    if detailed {
+                        Text(valid ? timeLabel(elapsed) : "–:––")
+                        ProgressView(value: elapsed, total: duration)
+                            .tint(appearance.neon ? appearance.colors.top.color : .white)
+                    }
+                    Text(valid ? "−" + timeLabel(ceil(duration - elapsed)) : "–:––")
+                        .fixedSize()
+                        .accessibilityLabel("Time remaining")
+                        .accessibilityValue(valid ? timeLabel(ceil(duration - elapsed)) : "Unavailable")
+                }
+                .font(.footnote.monospacedDigit())
+            }
+        }
+    }
+
+    private func track(_ item: MPMediaItem) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            cover(size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title ?? "Apple Music").font(.subheadline.bold())
                 Text(item.artist ?? "").font(.caption).foregroundStyle(.secondary)
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if item.playbackDuration.isFinite && item.playbackDuration > 0 {
-                TimelineView(.periodic(from: .now, by: playing ? 1 : 3600)) { _ in
-                    let elapsed = player.currentPlaybackTime
-                    let seconds = Int(ceil(max(0, item.playbackDuration - max(0, elapsed))))
-                    Text(String(format: "−%d:%02d", seconds / 60, seconds % 60))
-                        .font(.footnote.monospacedDigit())
-                        .fixedSize()
-                        .accessibilityLabel("Time remaining")
-                        .accessibilityValue("\(seconds) seconds")
-                }
-            }
+            progress(item, detailed: false)
         }
     }
 
@@ -941,31 +1029,80 @@ struct MusicStrip: View {
         }
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            if let item {
-                TimelineView(.everyMinute) { context in
-                    panel(item)
-                        .offset(shiftsPosition ? displayOffset(at: context.date) : .zero)
+    private func fullPlayer(_ item: MPMediaItem, offset: CGSize) -> some View {
+        GeometryReader { proxy in
+            let wide = proxy.size.width > proxy.size.height
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 20))
+            let side = wide ? min(proxy.size.height * 0.8, proxy.size.width * 0.39)
+                            : min(proxy.size.width * 0.82, proxy.size.height * 0.46)
+            layout {
+                cover(size: side)
+                VStack(spacing: 14) {
+                    VStack(spacing: 4) {
+                        Text(item.title ?? "Apple Music")
+                            .font(.title2.bold()).lineLimit(2)
+                        Text(item.artist ?? "").foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .multilineTextAlignment(.center)
+                    progress(item, detailed: true)
+                    playbackButtons
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.thinMaterial, in: Capsule())
                 }
-                .frame(maxWidth: 600)
-                .padding(.trailing, reserveMenu ? 60 : 0)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 6)
+                .frame(maxWidth: 410)
             }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .offset(offset)
         }
-        .onAppear {
-            guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
-            player.beginGeneratingPlaybackNotifications()
-            refresh()
+        .background {
+            ScreenGlow(sequence: notification, intensity: FlashController.shared.intensity * 0.44)
         }
-        .onDisappear {
-            if MPMediaLibrary.authorizationStatus() == .authorized {
-                player.endGeneratingPlaybackNotifications()
+        .background(Color.black.ignoresSafeArea())
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityHidden(expanded && enabled && item != nil)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if enabled, let item, !expanded {
+                    TimelineView(.everyMinute) { context in
+                        panel(item)
+                            .offset(shiftsPosition ? displayOffset(at: context.date) : .zero)
+                    }
+                    .frame(maxWidth: 600)
+                    .padding(.trailing, reserveMenu ? 60 : 0)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
+                }
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerNowPlayingItemDidChange)) { _ in refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange)) { _ in refresh() }
+            .overlay {
+                if enabled, let item, expanded {
+                    TimelineView(.everyMinute) { context in
+                        fullPlayer(item, offset: shiftsPosition ? displayOffset(at: context.date) : .zero)
+                    }
+                }
+            }
+            .task(id: enabled) {
+                if enabled { await connect() }
+            }
+            .onChange(of: enabled) { _, visible in
+                if !visible { disconnect() }
+            }
+            .onDisappear {
+                if enabled || observing { disconnect() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerNowPlayingItemDidChange)
+                .receive(on: DispatchQueue.main)) { _ in
+                if observing { refresh() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange)
+                .receive(on: DispatchQueue.main)) { _ in
+                if observing { refresh() }
+            }
     }
 
     private func transport(_ label: String, _ symbol: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
