@@ -123,7 +123,7 @@ struct DeskView: View {
                 if !FlashController.shared.dismissAlert() { showsControls.toggle() }
             }
         .modifier(MusicStrip(enabled: showMusic && !showingSettings && !showsAmbientLighting && active,
-                             expanded: $expandedMusic, reserveMenu: showsControls,
+                             expanded: $expandedMusic, split: store.value.clock.layout == .split, reserveMenu: showsControls,
                              shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance,
                              notification: FlashController.shared.mainEffects.fill))
         .alert("Apple Music access needed", isPresented: $musicDenied) {
@@ -285,7 +285,7 @@ struct DeskView: View {
                                     }
                                     .accessibilityHidden(true)
                             }
-                            .modifier(MusicStrip(enabled: showMusic && active, expanded: $expandedMusic,
+                            .modifier(MusicStrip(enabled: showMusic && active, expanded: $expandedMusic, split: store.value.clock.layout == .split,
                                                  reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition,
                                                  appearance: store.value.clock.appearance,
                                                  notification: FlashController.shared.outer.fill))
@@ -857,6 +857,10 @@ struct FlashBorder: View {
 struct MusicStrip: ViewModifier {
     let enabled: Bool
     @Binding var expanded: Bool
+    let split: Bool
+    @State private var fullScreen = false
+    private var inCalendar: Bool { enabled && expanded && split && !fullScreen && item != nil }
+    private var largeControls: Bool { expanded && (!split || fullScreen) }
     let reserveMenu: Bool
     let shiftsPosition: Bool
     let appearance: FaceAppearance
@@ -913,6 +917,7 @@ struct MusicStrip: ViewModifier {
 
     private func cover(size: CGFloat) -> some View {
         Button {
+            fullScreen = false
             expanded.toggle()
         } label: {
             Group {
@@ -929,7 +934,7 @@ struct MusicStrip: ViewModifier {
             .clipShape(RoundedRectangle(cornerRadius: min(24, size * 0.22)))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(expanded ? "Return to clock" : "Expand music player")
+        .accessibilityLabel(expanded ? "Return to clock and mini player" : (split ? "Show music instead of calendar" : "Expand music player"))
     }
 
     private func timeLabel(_ seconds: Double) -> String {
@@ -1029,6 +1034,47 @@ struct MusicStrip: ViewModifier {
         }
     }
 
+    private func expandButton(_ isFull: Bool) -> some View {
+        Button {
+            fullScreen = !isFull
+        } label: {
+            Image(systemName: isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .background(.thinMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isFull ? "Return to split player" : "Full screen player")
+    }
+
+    private func splitPlayer(_ item: MPMediaItem, size: CGSize) -> some View {
+        let compact = size.height < 235
+        let side = compact ? min(76, max(44, size.height - 92))
+                           : min(size.width * 0.58, size.height - 142, 230)
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 8))
+        return VStack(spacing: compact ? 4 : 8) {
+            layout {
+                cover(size: side)
+                VStack(alignment: compact ? .leading : .center, spacing: 3) {
+                    Text(item.title ?? "Apple Music").font(.headline)
+                    Text(item.artist ?? "").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: compact ? .leading : .center)
+                if compact { expandButton(false) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if !compact { expandButton(false) }
+            }
+            progress(item, detailed: true)
+            playbackButtons
+                .background(.thinMaterial, in: Capsule())
+        }
+        .frame(maxWidth: 390)
+        .frame(width: size.width, height: size.height)
+        .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
+    }
+
     private func fullPlayer(_ item: MPMediaItem, offset: CGSize) -> some View {
         GeometryReader { proxy in
             let wide = proxy.size.width > proxy.size.height
@@ -1056,6 +1102,9 @@ struct MusicStrip: ViewModifier {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .offset(offset)
         }
+        .overlay(alignment: .topTrailing) {
+            if split { expandButton(true).padding(8) }
+        }
         .background {
             ScreenGlow(sequence: notification, intensity: FlashController.shared.intensity * 0.44)
         }
@@ -1066,7 +1115,17 @@ struct MusicStrip: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHidden(expanded && enabled && item != nil)
+            .environment(\.musicInCalendar, inCalendar)
+            .accessibilityHidden(largeControls && enabled && item != nil)
+            .overlayPreferenceValue(CalendarSlot.self) { anchor in
+                if inCalendar, let anchor, let item {
+                    GeometryReader { geometry in
+                        let slot = geometry[anchor]
+                        splitPlayer(item, size: slot.size)
+                            .position(x: slot.midX, y: slot.midY)
+                    }
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if enabled, let item, !expanded {
                     TimelineView(.everyMinute) { context in
@@ -1080,11 +1139,14 @@ struct MusicStrip: ViewModifier {
                 }
             }
             .overlay {
-                if enabled, let item, expanded {
+                if enabled, let item, largeControls {
                     TimelineView(.everyMinute) { context in
                         fullPlayer(item, offset: shiftsPosition ? displayOffset(at: context.date) : .zero)
                     }
                 }
+            }
+            .onChange(of: expanded) { _, open in
+                if !open { fullScreen = false }
             }
             .task(id: enabled) {
                 if enabled { await connect() }
@@ -1108,11 +1170,11 @@ struct MusicStrip: ViewModifier {
     private func transport(_ label: String, _ symbol: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+                .font(.system(size: largeControls ? 24 : 17, weight: .semibold))
                 .foregroundStyle(selected ? Color.black : Color.white)
-                .frame(width: 32, height: 32)
+                .frame(width: largeControls ? 44 : 32, height: largeControls ? 44 : 32)
                 .background(selected ? Color.white : Color.clear, in: Circle())
-                .frame(width: 44, height: 44)
+                .frame(width: largeControls ? 56 : 44, height: largeControls ? 56 : 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

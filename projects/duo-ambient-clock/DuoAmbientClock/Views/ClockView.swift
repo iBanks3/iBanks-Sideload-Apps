@@ -9,7 +9,19 @@ func displayOffset(at date: Date) -> CGSize {
     return shifts[((shift % shifts.count) + shifts.count) % shifts.count]
 }
 
+struct CalendarSlot: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var musicInCalendar = false
+}
+
 struct ClockView: View {
+    @Environment(\.musicInCalendar) private var musicInCalendar
     let settings: ClockSettings
     var isActive = true
     var isPreview = false
@@ -131,12 +143,19 @@ struct ClockView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    @ViewBuilder
     private func calendarPanel(at date: Date, width: CGFloat) -> some View {
-        ClockMonthCalendar(date: date, preferences: preferences,
-                           accent: neon ? (preferences.custom ? preferences.tint : clockTint) : nil,
-                           glow: style.glow)
-            .foregroundStyle(illuminated ? Color.white : (preferences.custom ? preferences.tint : clockTint))
-            .frame(width: width)
+        if musicInCalendar && !isPreview {
+            Color.clear
+                .frame(width: width)
+                .anchorPreference(key: CalendarSlot.self, value: .bounds) { $0 }
+        } else {
+            ClockMonthCalendar(date: date, preferences: preferences,
+                               accent: neon ? (preferences.custom ? preferences.tint : clockTint) : nil,
+                               glow: style.glow)
+                .foregroundStyle(illuminated ? Color.white : (preferences.custom ? preferences.tint : clockTint))
+                .frame(width: width)
+        }
     }
 
     @ViewBuilder

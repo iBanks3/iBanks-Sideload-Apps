@@ -127,7 +127,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                    Text(musicDenied ? "Allow Media & Apple Music access in iOS Settings." : "Start a track in Music, then tap its artwork to expand the player or return to the clock.")
+                    Text(musicDenied ? "Allow Media & Apple Music access in iOS Settings." : "Tap artwork to replace the calendar with music. Use the arrows for full screen, or tap artwork again to restore the mini player.")
                         .font(.footnote)
                 }
                 DisclosureGroup("Notification Lighting") {
