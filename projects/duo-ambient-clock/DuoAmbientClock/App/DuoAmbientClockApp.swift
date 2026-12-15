@@ -2,7 +2,6 @@ import AVFoundation
 import SwiftUI
 import AppIntents
 import MediaPlayer
-import Combine
 
 @main
 struct DuoAmbientClockApp: App {
@@ -21,6 +20,7 @@ struct DeskView: View {
     @State private var screen: UIScreen?
     @State private var outerSettings = false
     @AppStorage("music.visible") private var showMusic = false
+    private let flash = FlashController.shared
     @State private var expandedMusic = false
     @State private var musicDenied = false
     @State private var showingSettings = false
@@ -150,6 +150,7 @@ struct DeskView: View {
         }
         .statusBarHidden()
         .overlay { perimeter }
+        .overlay { if flash.testing { NotificationTestPanel() } }
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, display: display)
                 .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() },
@@ -179,6 +180,7 @@ struct DeskView: View {
             updateAutomaticFoldMode()
         }
         .task(id: scenePhase) {
+            if scenePhase == .background { flash.endTesting() }
             guard scenePhase == .inactive else { return }
             do {
                 try await Task.sleep(for: .seconds(2))
@@ -299,6 +301,7 @@ struct DeskView: View {
                         }
                     }
                     .overlay { FlashBorder(outer: true) }
+                    .overlay { if flash.testing { NotificationTestPanel() } }
                 }
                 .onAvailabilityChange { available in
                     display.accessoryAvailable = available
@@ -313,6 +316,9 @@ struct DeskView: View {
 
     private func controls(outer: Bool) -> some View {
         Menu {
+            Button("Test Notifications", systemImage: "lightbulb.max") {
+                flash.testing = true
+            }
             Button(showMusic ? "Hide Music Player" : "Show Music Player",
                    systemImage: showMusic ? "rectangle.slash" : "music.note") {
                 if showMusic {
@@ -587,7 +593,7 @@ enum DisplayAlert {
     case off, edge, edgeGlow, edgeHold, fill, fillGlow, fillHold
 }
 
-enum FlashTint: String, AppEnum {
+enum FlashTint: String, AppEnum, CaseIterable {
     case red, orange, yellow, green, blue, purple, pink, white
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Flash Color" }
     static var caseDisplayRepresentations: [Self: DisplayRepresentation] {
@@ -677,34 +683,63 @@ final class FlashController {
     func trigger(_ color: Color, innerStyle: DisplayAlert, outerStyle: DisplayAlert, count: Int) {
         guard enabled, UIApplication.shared.applicationState == .active else { return }
         if tentReady || !mainIsOuter {
-            inner.start(innerStyle, color: color, count: count)
+            liveInner.start(innerStyle, color: color, count: count)
         }
         if tentReady || mainIsOuter {
-            outer.start(outerStyle, color: color, count: count)
+            liveOuter.start(outerStyle, color: color, count: count)
         }
     }
 
     var tentReady = false {
         didSet { if oldValue != tentReady { stop() } }
     }
-    let inner = DisplayEffects()
-    let outer = DisplayEffects()
+    private let liveInner = DisplayEffects()
+    private let liveOuter = DisplayEffects()
+    private let testInner = DisplayEffects()
+    private let testOuter = DisplayEffects()
+    var inner: DisplayEffects { testing ? testInner : liveInner }
+    var outer: DisplayEffects { testing ? testOuter : liveOuter }
+    var testing = false
+    var test = TestConfiguration()
+
+    func runTest() {
+        guard testing else { return }
+        if tentReady || !mainIsOuter {
+            testInner.start(test.inner.style(test.innerEffect), color: test.tint.color, count: test.count)
+        }
+        if tentReady || mainIsOuter {
+            testOuter.start(test.outer.style(test.outerEffect), color: test.tint.color, count: test.count)
+        }
+    }
+
+    func clearTest() {
+        testInner.stop()
+        testOuter.stop()
+    }
+
+    func endTesting() {
+        clearTest()
+        testing = false
+    }
     var hasHeld: Bool { inner.hasHeld || outer.hasHeld }
 
     func dismissAlert() -> Bool {
+        if testing { return true }
         guard hasHeld else { return false }
         stop()
         return true
     }
 
     func stop() {
-        inner.stop()
-        outer.stop()
+        liveInner.stop()
+        liveOuter.stop()
+        clearTest()
     }
 
     func pauseFlashes() {
-        inner.pauseFlashes()
-        outer.pauseFlashes()
+        liveInner.pauseFlashes()
+        liveOuter.pauseFlashes()
+        clearTest()
     }
 
     func reset() {
@@ -865,51 +900,60 @@ struct MusicStrip: ViewModifier {
     let shiftsPosition: Bool
     let appearance: FaceAppearance
     let notification: AlertSequence
-    @State private var observing = false
+    private struct Track: Equatable {
+        let id: MPMediaEntityPersistentID
+        let title: String?
+        let artist: String?
+        let playbackDuration: TimeInterval
+    }
+    @State private var position: TimeInterval = 0
     @State private var shuffled = false
     @State private var repeatMode: MPMusicRepeatMode = .none
-    @State private var item: MPMediaItem?
+    @State private var item: Track?
     @State private var playing = false
     @State private var artwork: UIImage?
     private var player: MPMusicPlayerController { .systemMusicPlayer }
 
+    @MainActor
     private func refresh() {
-        guard enabled, MPMediaLibrary.authorizationStatus() == .authorized,
+        guard enabled, UIApplication.shared.applicationState == .active,
+              MPMediaLibrary.authorizationStatus() == .authorized else { return }
+        let state = player.playbackState
+        guard state == .playing || state == .paused,
               let current = player.nowPlayingItem else {
-            item = nil
-            artwork = nil
-            expanded = false
+            if item != nil { disconnect() }
             return
         }
-        item = current
-        playing = player.playbackState == .playing
-        shuffled = player.shuffleMode == .songs || player.shuffleMode == .albums
+        let duration = current.playbackDuration
+        let track = Track(id: current.persistentID, title: current.title, artist: current.artist,
+                          playbackDuration: duration.isFinite && duration > 0 ? duration : 0)
+        let elapsed = player.currentPlaybackTime
+        position = elapsed.isFinite && elapsed >= 0 ? elapsed : 0
+        playing = state == .playing
+        let mode = player.shuffleMode
+        shuffled = mode == .songs || mode == .albums
         repeatMode = player.repeatMode
-        artwork = current.artwork?.image(at: CGSize(width: 600, height: 600))
+        if item != track || artwork == nil {
+            let art = current.artwork
+            artwork = art?.image(at: CGSize(width: 600, height: 600))
+            item = track
+        }
     }
 
+    @MainActor
     private func connect() async {
         guard enabled, MPMediaLibrary.authorizationStatus() == .authorized else { return }
-        // Let the foreground scene settle before contacting Music after a cold launch.
-        try? await Task.sleep(for: .milliseconds(400))
-        guard !Task.isCancelled else { return }
-        refresh()
-        while item == nil {
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, MPMediaLibrary.authorizationStatus() == .authorized else { return }
-            refresh()
-        }
-        guard !Task.isCancelled else { return }
-        observing = true
-        player.beginGeneratingPlaybackNotifications()
-        refresh()
+        // Serialize Music reads outside view rendering and playback notification callbacks.
+        do {
+            try await Task.sleep(for: .seconds(1))
+            while !Task.isCancelled {
+                refresh()
+                try await Task.sleep(for: .seconds(item == nil ? 3 : 1))
+            }
+        } catch { return }
     }
 
     private func disconnect() {
-        if observing {
-            observing = false
-            player.endGeneratingPlaybackNotifications()
-        }
         item = nil
         artwork = nil
         expanded = false
@@ -944,11 +988,10 @@ struct MusicStrip: ViewModifier {
     }
 
     @ViewBuilder
-    private func progress(_ item: MPMediaItem, detailed: Bool) -> some View {
+    private func progress(_ item: Track, detailed: Bool) -> some View {
         let duration = item.playbackDuration
         if duration.isFinite && duration > 0 && duration < Double(Int32.max) {
-            TimelineView(.periodic(from: .now, by: playing ? 1 : 3600)) { _ in
-                let position = player.currentPlaybackTime
+            Group {
                 let valid = position.isFinite && position >= 0
                 let elapsed = valid ? min(position, duration) : 0
                 HStack(spacing: 10) {
@@ -967,7 +1010,7 @@ struct MusicStrip: ViewModifier {
         }
     }
 
-    private func track(_ item: MPMediaItem) -> some View {
+    private func track(_ item: Track) -> some View {
         HStack(alignment: .center, spacing: 10) {
             cover(size: 40)
             VStack(alignment: .leading, spacing: 2) {
@@ -1006,7 +1049,7 @@ struct MusicStrip: ViewModifier {
     }
 
     @ViewBuilder
-    private func panel(_ item: MPMediaItem) -> some View {
+    private func panel(_ item: Track) -> some View {
         let content = ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 track(item).frame(minWidth: 205, idealWidth: 225, maxWidth: .infinity)
@@ -1047,7 +1090,7 @@ struct MusicStrip: ViewModifier {
         .accessibilityLabel(isFull ? "Return to split player" : "Full screen player")
     }
 
-    private func splitPlayer(_ item: MPMediaItem, size: CGSize) -> some View {
+    private func splitPlayer(_ item: Track, size: CGSize) -> some View {
         let compact = size.height < 235
         let side = compact ? min(76, max(44, size.height - 92))
                            : min(size.width * 0.58, size.height - 142, 230)
@@ -1075,7 +1118,7 @@ struct MusicStrip: ViewModifier {
         .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
     }
 
-    private func fullPlayer(_ item: MPMediaItem, offset: CGSize) -> some View {
+    private func fullPlayer(_ item: Track, offset: CGSize) -> some View {
         GeometryReader { proxy in
             let wide = proxy.size.width > proxy.size.height
             let layout = wide ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 20))
@@ -1155,15 +1198,7 @@ struct MusicStrip: ViewModifier {
                 if !visible { disconnect() }
             }
             .onDisappear {
-                if enabled || observing { disconnect() }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerNowPlayingItemDidChange)
-                .receive(on: DispatchQueue.main)) { _ in
-                if observing { refresh() }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange)
-                .receive(on: DispatchQueue.main)) { _ in
-                if observing { refresh() }
+                if enabled { disconnect() }
             }
     }
 
@@ -1179,5 +1214,98 @@ struct MusicStrip: ViewModifier {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
+    }
+}
+
+struct TestConfiguration {
+    var tint = FlashTint.blue
+    var inner = NotificationSurface.fullScreen
+    var outer = NotificationSurface.perimeter
+    var innerEffect = NotificationEffect.glow
+    var outerEffect = NotificationEffect.flash
+    var count = 3
+
+    mutating func swapDisplays() {
+        (inner, outer) = (outer, inner)
+        (innerEffect, outerEffect) = (outerEffect, innerEffect)
+    }
+}
+
+struct NotificationTestPanel: View {
+    @Bindable private var flash = FlashController.shared
+
+    private func options(_ name: String, surface: Binding<NotificationSurface>,
+                         effect: Binding<NotificationEffect>) -> some View {
+        Menu {
+            Picker("Area", selection: surface) {
+                Text("Off").tag(NotificationSurface.off)
+                Text("Perimeter").tag(NotificationSurface.perimeter)
+                Text("Full Screen").tag(NotificationSurface.fullScreen)
+            }
+            Picker("Effect", selection: effect) {
+                Text("Flash").tag(NotificationEffect.flash)
+                Text("Glow").tag(NotificationEffect.glow)
+                Text("Persistent").tag(NotificationEffect.persistent)
+            }
+        } label: {
+            VStack(spacing: 2) {
+                Text(name).font(.caption.bold())
+                let area = surface.wrappedValue == .fullScreen ? "Full" : "Edge"
+                Text(surface.wrappedValue == .off ? "Off" : area + " · " + effect.wrappedValue.rawValue.capitalized)
+                    .font(.caption2)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear.contentShape(Rectangle())
+                .onTapGesture { flash.runTest() }
+                .accessibilityLabel("Run test notification")
+                .accessibilityAddTraits(.isButton)
+            VStack(spacing: 0) {
+                HStack {
+                    Menu {
+                        Picker("Color", selection: $flash.test.tint) {
+                            ForEach(FlashTint.allCases, id: \.self) { tint in
+                                Text(tint.rawValue.capitalized).tag(tint)
+                            }
+                        }
+                    } label: {
+                        Circle().fill(flash.test.tint.color).frame(width: 23, height: 23)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Color, " + flash.test.tint.rawValue)
+                    options("Inner", surface: $flash.test.inner, effect: $flash.test.innerEffect)
+                    Button {
+                        flash.clearTest()
+                        flash.test.swapDisplays()
+                    } label: {
+                        Image(systemName: "arrow.left.arrow.right").frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Swap display effects")
+                    options("Outer", surface: $flash.test.outer, effect: $flash.test.outerEffect)
+                }
+                HStack {
+                    Menu {
+                        Picker("Flash Count", selection: $flash.test.count) {
+                            ForEach(1...10, id: \.self) { Text(String($0)).tag($0) }
+                        }
+                    } label: { Text("\(flash.test.count)×").frame(width: 44, height: 44) }
+                    Button("Tap to Test") { flash.runTest() }
+                    Spacer()
+                    Button("Clear") { flash.clearTest() }
+                    Button("Done") { flash.endTesting() }.bold().padding(.leading, 6)
+                }
+                .font(.subheadline)
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: 460)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+            .tint(.primary)
+            .padding(14)
+        }
     }
 }

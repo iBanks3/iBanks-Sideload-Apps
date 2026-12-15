@@ -13,7 +13,6 @@ struct SettingsView: View {
     @State private var showingResetConfirmation = false
 
     @Bindable private var calendar = CalendarPreferences.shared
-    @State private var testLight = AlertSequence()
     @Bindable private var flash = FlashController.shared
 
     var body: some View {
@@ -132,16 +131,13 @@ struct SettingsView: View {
                 }
                 DisclosureGroup("Notification Lighting") {
                     Toggle("Enable Notifications", isOn: $flash.enabled)
-                        .onChange(of: flash.enabled) { _, enabled in
-                            if !enabled { testLight.stop() }
-                        }
                     if flash.enabled {
                         labeledSlider("Notification Intensity", value: $flash.intensity, range: 0.05...1,
                                       readout: flash.intensity.formatted(.percent.precision(.fractionLength(0))),
                                       detail: "Adjusts notification lighting without changing screen brightness.")
-                        Button("Test Notification") {
-                            testLight.start(.blue, persistent: false, count: 2, glow: true)
-                            flash.trigger(.blue, innerStyle: .fillGlow, outerStyle: .fillGlow, count: 2)
+                        Button("Enter Notification Test Mode") {
+                            flash.testing = true
+                            if let close { close() } else { dismiss() }
                         }
                         Text("Use Trigger Notification Light in Shortcuts to choose the color, effects and flash count.")
                             .font(.footnote).foregroundStyle(.secondary)
@@ -352,7 +348,7 @@ struct SettingsView: View {
         return HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Outer clock").font(.caption.weight(.medium))
-                ClockView(settings: scaledClock, isPreview: true, notification: testLight)
+                ClockView(settings: scaledClock, isPreview: true)
                     .frame(maxWidth: .infinity)
                     .frame(height: 82)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -361,7 +357,6 @@ struct SettingsView: View {
                 Text("Inner lighting").font(.caption.weight(.medium))
                 AmbientLightingView(settings: clock.appearance.lighting(lighting), isActive: true,
                                     thermallyLimited: display.thermallyLimited)
-                    .overlay { ScreenGlow(sequence: testLight, intensity: flash.intensity) }
                     .frame(maxWidth: .infinity)
                     .frame(height: 82)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
