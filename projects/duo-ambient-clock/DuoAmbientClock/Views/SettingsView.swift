@@ -47,9 +47,9 @@ struct SettingsView: View {
                     if !store.value.clock.appearance.analog {
                         Picker(selection: $store.value.clock.style) {
                             ForEach(ClockStyle.allCases, id: \.self) { Label($0.rawValue, systemImage: "textformat").tag($0) }
-                    }
+                        } label: { Label("Style", systemImage: "textformat") }
                     Picker(selection: $store.value.clock.weight) {
-                        ForEach(ClockWeight.allCases, id: \.self) { Label($0.rawValue, systemImage: "textformat").tag($0) }
+                        ForEach(ClockWeight.allCases, id: \.self) { Label($0.rawValue, systemImage: "bold").tag($0) }
                     } label: { Label("Weight", systemImage: "bold") }
                     labeledSlider("Clock Size", icon: "textformat.size", value: $store.value.clock.size, range: 48...180,
                                   readout: "\(Int(store.value.clock.size.rounded())) pt",
@@ -77,7 +77,7 @@ struct SettingsView: View {
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                             }
-                        } label: { Label("Style", systemImage: "textformat") }
+                        }
                     }
                     ColorPicker(selection: color($store.value.lighting.primary), supportsOpacity: false) { Label("Primary color", systemImage: "circle.fill") }
                     ColorPicker(selection: color($store.value.lighting.secondary), supportsOpacity: false) { Label("Secondary color", systemImage: "circle.lefthalf.filled") }
