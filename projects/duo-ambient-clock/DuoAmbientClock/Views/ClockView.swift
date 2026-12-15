@@ -16,13 +16,25 @@ struct ClockView: View {
     var book = false
     var notification: AlertSequence? = nil
     private var illuminated: Bool { notification?.colors.isEmpty == false }
-    private var clockTint: Color { illuminated ? .white : settings.color.color }
+    private var style: FaceAppearance { settings.appearance }
+    private var neon: Bool { style.neon && !illuminated }
+    private var clockTint: Color {
+        if illuminated { return .white }
+        return neon ? style.colors.top.color : settings.color.color
+    }
+    private var digits: LinearGradient {
+        LinearGradient(colors: [clockTint, neon ? style.colors.base.color : clockTint],
+                       startPoint: .top, endPoint: .bottom)
+    }
+    private var halo: Color {
+        neon ? style.colors.top.color.opacity(style.glow) : .clear
+    }
     private let preferences = CalendarPreferences.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
-            if settings.showsSeconds && isActive {
+            if !style.analog && settings.showsSeconds && isActive {
                 let epoch = Date(timeIntervalSinceReferenceDate: floor(Date.now.timeIntervalSinceReferenceDate))
                 TimelineView(.periodic(from: epoch, by: 1)) { second in
                     face(at: second.date)
@@ -68,7 +80,7 @@ struct ClockView: View {
                 .padding(.bottom, isPreview ? 5 : 60)
             } else {
                 GeometryReader { proxy in
-                    if !isPreview && proxy.size.height > proxy.size.width * 1.3 {
+                    if !style.analog && !isPreview && proxy.size.height > proxy.size.width * 1.3 {
                         portraitClock(date, width: proxy.size.width, height: proxy.size.height)
                     } else {
                         clockFace(at: date, showsDate: settings.showsDate)
@@ -102,6 +114,8 @@ struct ClockView: View {
                 Text(minute)
             }
             .font(.system(size: size, weight: settings.weight.fontWeight, design: settings.style.design))
+            .foregroundStyle(digits)
+            .shadow(color: halo, radius: 6)
             .monospacedDigit()
             .contentTransition(settings.animatesDigits && !reduceMotion ? .numericText() : .identity)
             .animation(settings.animatesDigits && !reduceMotion ? .easeOut(duration: 0.2) : nil, value: minute)
@@ -118,12 +132,41 @@ struct ClockView: View {
     }
 
     private func calendarPanel(at date: Date, width: CGFloat) -> some View {
-        ClockMonthCalendar(date: date, preferences: preferences)
+        ClockMonthCalendar(date: date, preferences: preferences,
+                           accent: neon ? (preferences.custom ? preferences.tint : clockTint) : nil,
+                           glow: style.glow)
             .foregroundStyle(illuminated ? Color.white : (preferences.custom ? preferences.tint : clockTint))
             .frame(width: width)
     }
 
+    @ViewBuilder
     private func clockFace(at date: Date, showsDate: Bool, emphasizesTime: Bool = false) -> some View {
+        if style.analog {
+            VStack(spacing: isPreview ? 2 : 8) {
+                if showsDate && settings.datePosition == .above { dateLabel(at: date) }
+                AnalogDial(style: style, active: isActive, illuminated: illuminated)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(date.formatted(date: .omitted, time: .shortened))
+                if showsDate && settings.datePosition == .below { dateLabel(at: date) }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            digitalFace(at: date, showsDate: showsDate, emphasizesTime: emphasizesTime)
+        }
+    }
+
+    private func timeText(_ time: String) -> Text {
+        guard neon else { return Text(time) }
+        var value = AttributedString(time)
+        for index in value.characters.indices where value.characters[index] == ":" {
+            value[index...index].foregroundColor = Color(red: 0.84, green: 0.76, blue: 1)
+        }
+        return Text(value)
+    }
+
+    private func digitalFace(at date: Date, showsDate: Bool, emphasizesTime: Bool) -> some View {
         let digitSize = settings.size * (emphasizesTime ? 1.35 : 1)
         let digitFont = Font.system(size: digitSize, weight: settings.weight.fontWeight,
                                     design: settings.style.design)
@@ -135,8 +178,10 @@ struct ClockView: View {
                 dateLabel(at: date)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(time)
+                timeText(time)
                     .font(emphasizesTime ? digitFont.width(.condensed) : digitFont)
+                    .foregroundStyle(digits)
+                    .shadow(color: halo, radius: isPreview ? 2 : 6)
                     .monospacedDigit()
                     .contentTransition(settings.animatesDigits && !reduceMotion ? .numericText() : .identity)
                     .animation(settings.animatesDigits && !reduceMotion ? .easeOut(duration: 0.20) : nil, value: time)
@@ -176,6 +221,9 @@ struct ClockView: View {
 private struct ClockMonthCalendar: View {
     let date: Date
     let preferences: CalendarPreferences
+    let accent: Color?
+    let glow: Double
+    private var highlight: Color { (accent ?? .clear).opacity(glow) }
 
     private func week(_ calendar: Calendar) -> some View {
         let back = (calendar.component(.weekday, from: date) - calendar.firstWeekday + 7) % 7
@@ -188,6 +236,7 @@ private struct ClockMonthCalendar: View {
             VStack(spacing: size * 0.65) {
                 if let first = days.first, let last = days.last {
                     Text(first.formatted(.dateTime.month(.abbreviated).day()) + " – " + last.formatted(.dateTime.month(.abbreviated).day()))
+                        .shadow(color: highlight, radius: 4)
                         .font(.system(size: size, weight: .semibold))
                 }
                 HStack(spacing: 0) {
@@ -197,6 +246,8 @@ private struct ClockMonthCalendar: View {
                             Text(day, format: .dateTime.day())
                                 .frame(width: size * 1.48, height: size * 1.48)
                                 .fontWeight(calendar.isDate(day, inSameDayAs: date) ? .black : .regular)
+                                .shadow(color: calendar.isDate(day, inSameDayAs: date) ? highlight : .clear, radius: 4)
+                                .opacity(accent == nil || calendar.isDate(day, inSameDayAs: date) ? 1 : 0.78)
                         }
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
@@ -224,6 +275,8 @@ private struct ClockMonthCalendar: View {
                 let textSize = max(4, min(rowHeight * 0.70, (geometry.size.width / 7) * 0.62))
                 VStack(spacing: 0) {
                     Text(date, format: .dateTime.month(.wide).year())
+                        .textCase(accent == nil ? nil : .uppercase)
+                        .shadow(color: highlight, radius: 4)
                         .font(.system(size: textSize * 1.2, weight: .semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
@@ -244,6 +297,8 @@ private struct ClockMonthCalendar: View {
                                 let today = calendar.isDate(day, inSameDayAs: date)
                                 Text(day, format: .dateTime.day())
                                     .fontWeight(today ? .black : .regular)
+                                    .shadow(color: today ? highlight : .clear, radius: 4)
+                                    .opacity(accent == nil || today ? 1 : 0.78)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: rowHeight)
 
@@ -411,5 +466,92 @@ final class CalendarPreferences {
         monday = Calendar.current.firstWeekday == 2
         custom = false
         tint = .orange
+    }
+}
+
+private struct AnalogDial: View {
+    let style: FaceAppearance
+    let active: Bool
+    let illuminated: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isLuminanceReduced) private var reducedLuminance
+
+    var body: some View {
+        Group {
+            if !active || style.motion == .hidden {
+                TimelineView(.everyMinute) { dial($0.date, smooth: false) }
+            } else if style.motion == .sweep && !reduceMotion && !reducedLuminance &&
+                        !ProcessInfo.processInfo.isLowPowerModeEnabled && ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { dial($0.date, smooth: true) }
+            } else {
+                TimelineView(.periodic(from: Date(timeIntervalSince1970: floor(Date.now.timeIntervalSince1970)), by: 1)) {
+                    dial($0.date, smooth: false)
+                }
+            }
+        }
+    }
+
+    private func dial(_ date: Date, smooth: Bool) -> some View {
+        let parts = Calendar.current.dateComponents([.hour, .minute, .second, .nanosecond], from: date)
+        let fraction = smooth ? Double(parts.nanosecond ?? 0) / 1e9 : 0
+        let seconds = style.motion == .hidden ? 0 : Double(parts.second ?? 0) + fraction
+        let minutes = Double(parts.minute ?? 0) + seconds / 60
+        let hours = Double((parts.hour ?? 0) % 12) + minutes / 60
+        let neon = style.neon && !illuminated
+        let primary = neon ? style.colors.top.color : Color.white
+        let base = neon ? style.colors.base.color : Color.white
+        let custom = style.customHands && !illuminated
+        return Canvas { context, size in
+            let radius = min(size.width, size.height) * 0.46
+            guard radius > 0 else { return }
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            func point(_ turn: Double, _ length: Double) -> CGPoint {
+                let angle = turn * 2 * Double.pi
+                return CGPoint(x: center.x + sin(angle) * radius * length,
+                               y: center.y - cos(angle) * radius * length)
+            }
+            if neon {
+                var arcs = Path()
+                for index in 0..<12 {
+                    let start = Double(index) * 30
+                    arcs.move(to: point((start + 3) / 360, 1))
+                    arcs.addArc(center: center, radius: radius, startAngle: .degrees(start - 87),
+                                endAngle: .degrees(start - 63), clockwise: false)
+                }
+                context.stroke(arcs, with: .color(base), lineWidth: max(0.6, radius * 0.009))
+            }
+            var ticks = Path()
+            var marks = Path()
+            for index in 0..<60 {
+                let turn = Double(index) / 60
+                if index.isMultiple(of: 5) {
+                    marks.move(to: point(turn, 0.79))
+                    marks.addLine(to: point(turn, 0.94))
+                } else if neon {
+                    ticks.move(to: point(turn, 0.89))
+                    ticks.addLine(to: point(turn, 0.93))
+                }
+            }
+            context.stroke(ticks, with: .color(base.opacity(0.85)), lineWidth: max(0.5, radius * 0.008))
+            if neon && style.glow > 0 {
+                context.addFilter(.shadow(color: primary.opacity(style.glow), radius: radius * 0.035))
+            }
+            context.stroke(marks, with: .color(primary), lineWidth: radius * 0.03)
+            func hand(_ turn: Double, length: Double, width: Double) -> Path {
+                var path = Path()
+                path.move(to: center)
+                path.addLine(to: point(turn, length))
+                return path.strokedPath(StrokeStyle(lineWidth: max(0.7, radius * width), lineCap: .round))
+            }
+            context.fill(hand(hours / 12, length: 0.53, width: 0.067), with: .color(custom ? style.hour.color : primary))
+            context.fill(hand(minutes / 60, length: 0.76, width: 0.035), with: .color(custom ? style.minute.color : primary))
+            if style.motion != .hidden {
+                let tint = custom ? style.second.color : (neon ? Color.purple : Color.cyan)
+                context.fill(hand(seconds / 60, length: 0.87, width: 0.011), with: .color(tint))
+            }
+            let hub = radius * 0.06
+            context.fill(Path(ellipseIn: CGRect(x: center.x - hub, y: center.y - hub,
+                                               width: 2 * hub, height: 2 * hub)), with: .color(base))
+        }
     }
 }

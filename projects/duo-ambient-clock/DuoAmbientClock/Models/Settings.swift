@@ -68,7 +68,55 @@ enum CalendarSide: String, CaseIterable, Codable {
     case right = "Right"
 }
 
+enum NeonPalette: String, CaseIterable, Codable {
+    case arctic = "Arctic Blue", cyan = "Electric Cyan", violet = "Midnight Violet", custom = "Custom"
+}
+
+enum SecondMotion: String, Codable, CaseIterable {
+    case hidden = "Hidden", tick = "Tick", sweep = "Sweep"
+}
+
+struct FaceAppearance: Codable {
+    var analog = false
+    var neon = false
+    var palette = NeonPalette.arctic
+    var glow = 0.45
+    var customTop = RGB(0.36, 0.98, 1)
+    var customBase = RGB(0.04, 0.25, 1)
+    var motion = SecondMotion.tick
+    var customHands = false
+    var hour = RGB(1, 1, 1)
+    var minute = RGB(0.55, 0.94, 1)
+    var second = RGB(0.65, 0.25, 1)
+    var matchLight = false
+    var tintPlayer = true
+
+    var colors: (top: RGB, base: RGB) {
+        switch palette {
+        case .arctic: (RGB(0.35, 0.98, 1), RGB(0.03, 0.30, 1))
+        case .cyan: (RGB(0.52, 1, 0.94), RGB(0, 0.62, 0.94))
+        case .violet: (RGB(0.73, 0.65, 1), RGB(0.39, 0.12, 1))
+        case .custom: (customTop, customBase)
+        }
+    }
+
+    func lighting(_ original: LightingSettings) -> LightingSettings {
+        guard neon && matchLight else { return original }
+        var result = original
+        result.mode = .gradient
+        result.primary = colors.top
+        result.secondary = colors.base
+        return result
+    }
+}
+
 struct ClockSettings: Codable {
+    private var savedAppearance: FaceAppearance?
+    var appearance: FaceAppearance {
+        get { savedAppearance ?? FaceAppearance() }
+        set { savedAppearance = newValue }
+    }
+
     private var preferredLayout: ClockLayout?
     private var preferredCalendarSide: CalendarSide?
     private var splitDateEnabled: Bool?

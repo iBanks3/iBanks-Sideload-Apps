@@ -121,7 +121,7 @@ struct DeskView: View {
             }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showMusic && !showingSettings && !showsAmbientLighting && active {
-                MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition)
+                MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance)
             }
         }
         .onChange(of: showsExperimentLighting && display.hingePose == .folded && display.accessoryAvailable, initial: true) { _, ready in
@@ -220,7 +220,7 @@ struct DeskView: View {
     }
 
     private var lighting: some View {
-        AmbientLightingView(settings: store.value.lighting, isActive: active && !showingSettings,
+        AmbientLightingView(settings: store.value.clock.appearance.lighting(store.value.lighting), isActive: active && !showingSettings,
                             thermallyLimited: display.thermallyLimited)
             .overlay {
                 ScreenGlow(sequence: FlashController.shared.mainEffects.fill,
@@ -274,7 +274,7 @@ struct DeskView: View {
                 if !FlashController.shared.dismissAlert() { showsControls.toggle() }
             }
                             .safeAreaInset(edge: .bottom, spacing: 0) {
-                                if showMusic && active { MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition) }
+                                if showMusic && active { MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance) }
                             }
                             .simultaneousGesture(brightnessSwipe(onOuterSurface: true))
                             .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
@@ -930,6 +930,7 @@ struct FlashBorder: View {
 struct MusicStrip: View {
     let reserveMenu: Bool
     let shiftsPosition: Bool
+    let appearance: FaceAppearance
     @State private var shuffled = false
     @State private var repeatMode: MPMusicRepeatMode = .none
     @State private var item: MPMediaItem?
@@ -1022,6 +1023,13 @@ struct MusicStrip: View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         if #available(iOS 26.0, *) {
             content.glassEffect(.regular, in: shape)
+                .overlay {
+                    if appearance.neon && appearance.tintPlayer {
+                        shape.strokeBorder(appearance.colors.top.color.opacity(0.38), lineWidth: 1)
+                            .shadow(color: appearance.colors.base.color.opacity(appearance.glow), radius: 4)
+                            .allowsHitTesting(false)
+                    }
+                }
         } else {
             content.background(.thinMaterial, in: shape)
         }

@@ -19,9 +19,16 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                NavigationLink {
+                    faceSettings
+                } label: {
+                    Label("Clock Face & Theme", systemImage: "clock")
+                }
                 DisclosureGroup("Clock") {
-                    Toggle("24-hour time", isOn: $store.value.clock.uses24Hour)
-                    Toggle("Show seconds", isOn: $store.value.clock.showsSeconds)
+                    if !store.value.clock.appearance.analog {
+                        Toggle("24-hour time", isOn: $store.value.clock.uses24Hour)
+                        Toggle("Show seconds", isOn: $store.value.clock.showsSeconds)
+                    }
                     if store.value.clock.layout != .split {
                         Toggle("Show date", isOn: $store.value.clock.showsDate)
                     }
@@ -35,9 +42,12 @@ struct SettingsView: View {
                     if store.value.clock.showsBatteryIndicator {
                         Toggle("Show Percentage Inside Icon", isOn: $store.value.clock.showsBatteryPercentage)
                     }
-                    ColorPicker("Clock color", selection: color($store.value.clock.color), supportsOpacity: false)
-                    Picker("Style", selection: $store.value.clock.style) {
-                        ForEach(ClockStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    if !store.value.clock.appearance.neon {
+                        ColorPicker("Clock color", selection: color($store.value.clock.color), supportsOpacity: false)
+                    }
+                    if !store.value.clock.appearance.analog {
+                        Picker("Style", selection: $store.value.clock.style) {
+                            ForEach(ClockStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     Picker("Weight", selection: $store.value.clock.weight) {
                         ForEach(ClockWeight.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -46,6 +56,7 @@ struct SettingsView: View {
                                   readout: "\(Int(store.value.clock.size.rounded())) pt",
                                   detail: "Changes the size of the time on the outer display.")
                     Toggle("Animate digits", isOn: $store.value.clock.animatesDigits)
+                    }
                     Toggle("Shift clock and music controls periodically", isOn: $store.value.clock.shiftsPosition)
                 }
 
@@ -217,6 +228,71 @@ struct SettingsView: View {
         }
     }
 
+    private var faceSettings: some View {
+        let face = $store.value.clock.appearance
+        let style = store.value.clock.appearance
+        return Form {
+            Section("Clock Face") {
+                Picker("Face", selection: face.analog) {
+                    Text("Digital").tag(false)
+                    Text("Analog").tag(true)
+                }
+                .pickerStyle(.segmented)
+                Picker("Theme", selection: face.neon) {
+                    Text("Classic").tag(false)
+                    Text("Neon").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            if style.neon {
+                Section(style.analog ? "Ion Dial" : "Blue Hour") {
+                    Picker("Palette", selection: face.palette) {
+                        ForEach(NeonPalette.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    if style.palette == .custom {
+                        ColorPicker("Highlight", selection: color(face.customTop), supportsOpacity: false)
+                        ColorPicker("Base", selection: color(face.customBase), supportsOpacity: false)
+                    }
+                    labeledSlider("Neon Glow", value: face.glow, range: 0...1,
+                                  readout: style.glow.formatted(.percent),
+                                  detail: "Adjusts the halo around the clock and calendar accents.")
+                    Toggle("Match Inner Light", isOn: face.matchLight)
+                    if style.matchLight {
+                        Text("Uses a gradient from this palette. Turn off to restore your lighting mode.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Toggle("Tint Music Player", isOn: face.tintPlayer)
+                }
+            }
+            if style.analog {
+                Section("Analog Hands") {
+                    Picker("Second Hand", selection: face.motion) {
+                        ForEach(SecondMotion.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    Toggle("Custom Hand Colors", isOn: face.customHands)
+                    if style.customHands {
+                        ColorPicker("Hour", selection: color(face.hour), supportsOpacity: false)
+                        ColorPicker("Minute", selection: color(face.minute), supportsOpacity: false)
+                        if style.motion != .hidden {
+                            ColorPicker("Second", selection: color(face.second), supportsOpacity: false)
+                        }
+                    }
+                }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ClockView(settings: store.value.clock, isPreview: true)
+                .frame(height: 155)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+                .background(.regularMaterial)
+                .allowsHitTesting(false)
+        }
+        .navigationTitle("Clock Face & Theme")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
     private var calendarSettings: some View {
         Form {
             Section("Layout") {
@@ -283,7 +359,7 @@ struct SettingsView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Inner lighting").font(.caption.weight(.medium))
-                AmbientLightingView(settings: lighting, isActive: true,
+                AmbientLightingView(settings: clock.appearance.lighting(lighting), isActive: true,
                                     thermallyLimited: display.thermallyLimited)
                     .overlay { ScreenGlow(sequence: testLight, intensity: flash.intensity) }
                     .frame(maxWidth: .infinity)
