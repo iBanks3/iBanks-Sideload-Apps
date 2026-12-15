@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.25",
+          "buildVersion": "26",
+          "date": "2026-12-15",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.25-b26/DuoAmbientClock-0.1.25-b26-unsigned.ipa",
+          "size": 762264,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Tap album art in Split View to replace the calendar with music while keeping the clock visible. Use the arrows for full screen with larger controls. Tap artwork again to restore the calendar and mini player."
+        },
+        {
           "version": "0.1.24",
           "buildVersion": "25",
           "date": "2026-12-15",
