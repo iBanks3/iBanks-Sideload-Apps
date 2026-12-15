@@ -254,7 +254,7 @@ struct SettingsView: View {
                         ColorPicker("Base", selection: color(face.customBase), supportsOpacity: false)
                     }
                     labeledSlider("Neon Glow", value: face.glow, range: 0...1,
-                                  readout: style.glow.formatted(.percent),
+                                  readout: style.glow.formatted(.percent.precision(.fractionLength(0))),
                                   detail: "Adjusts the halo around the clock and calendar accents.")
                     Toggle("Match Inner Light", isOn: face.matchLight)
                     if style.matchLight {

@@ -128,8 +128,8 @@ struct DeskView: View {
             FlashController.shared.tentReady = ready
             if !ready { outerSettings = false }
         }
-        .simultaneousGesture(brightnessSwipe(onOuterSurface: false))
-        .overlay(alignment: .top) { brightnessReadout(onOuterSurface: false) }
+        .simultaneousGesture(brightnessSwipe(onOuterSurface: display.viewSide == .outer))
+        .overlay(alignment: .top) { brightnessReadout(onOuterSurface: display.viewSide == .outer) }
         .task(id: brightnessFeedback?.id) {
             guard let id = brightnessFeedback?.id else { return }
             try? await Task.sleep(for: .seconds(1.4))
@@ -269,14 +269,18 @@ struct DeskView: View {
                         } else {
                         ClockView(settings: store.value.clock, isActive: active, notification: FlashController.shared.outer.fill)
                             .overlay { dimmingLayer(level: store.value.display.outerContentBrightness) }
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                if !FlashController.shared.dismissAlert() { showsControls.toggle() }
-            }
+                            .overlay {
+                                Color.clear
+                                    .contentShape(Rectangle())
+                                    .gesture(brightnessSwipe(onOuterSurface: true))
+                                    .onTapGesture {
+                                        if !FlashController.shared.dismissAlert() { showsControls.toggle() }
+                                    }
+                                    .accessibilityHidden(true)
+                            }
                             .safeAreaInset(edge: .bottom, spacing: 0) {
                                 if showMusic && active { MusicStrip(reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance) }
                             }
-                            .simultaneousGesture(brightnessSwipe(onOuterSurface: true))
                             .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
                             .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
                                 showsControls.toggle()
@@ -286,7 +290,7 @@ struct DeskView: View {
                             }
                         }
                     }
-                    .overlay { FlashBorder(outer: true, current: true) }
+                    .overlay { FlashBorder(outer: true) }
                 }
                 .onAvailabilityChange { available in
                     display.accessoryAvailable = available
@@ -296,8 +300,7 @@ struct DeskView: View {
     }
 
     private var perimeter: some View {
-        FlashBorder(outer: display.viewSide == .outer,
-                    current: display.viewSide == .outer || !display.accessoryAvailable)
+        FlashBorder(outer: display.viewSide == .outer)
     }
 
     private func controls(outer: Bool) -> some View {
@@ -387,14 +390,13 @@ struct DeskView: View {
     }
 
     private func brightnessSwipe(onOuterSurface: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 24).onEnded { swipe in
+        DragGesture(minimumDistance: 14, coordinateSpace: .local).onEnded { swipe in
             let x = swipe.translation.width
             let y = swipe.translation.height
             let horizontal = abs(x) > abs(y) * 1.2
             let vertical = abs(y) > abs(x) * 1.2
             if onOuterSurface {
-                guard display.mode == .experiment, display.hingePose == .folded,
-                      horizontal || vertical else { return }
+                guard horizontal || vertical else { return }
             } else {
                 guard display.hingePose == .flat, display.viewSide != .outer, horizontal else { return }
             }
@@ -560,28 +562,8 @@ private struct HingeObserver: ViewModifier {
     }
 }
 
-enum DisplayAlert: String, AppEnum, CaseIterable {
-    case off = "Off"
-    case edge = "Perimeter Flash"
-    case edgeGlow = "Perimeter Glow"
-    case edgeHold = "Persistent Perimeter"
-    case fill = "Full Screen Flash"
-    case fillGlow = "Full Screen Glow"
-    case fillHold = "Persistent Full Screen"
-
-    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Display Alert" }
-    static var caseDisplayRepresentations: [Self: DisplayRepresentation] {
-        [.off: "Off", .edge: "Perimeter Flash", .edgeGlow: "Perimeter Glow",
-         .edgeHold: "Persistent Perimeter", .fill: "Full Screen Flash",
-         .fillGlow: "Full Screen Glow", .fillHold: "Persistent Full Screen"]
-    }
-}
-
-enum FlashTarget: String, CaseIterable {
-    case current = "Current Display"
-    case inner = "Inner"
-    case outer = "Outer"
-    case both = "Both"
+enum DisplayAlert {
+    case off, edge, edgeGlow, edgeHold, fill, fillGlow, fillHold
 }
 
 enum FlashTint: String, AppEnum {
@@ -655,28 +637,6 @@ struct TriggerNotificationLightIntent: AppIntent {
     }
 }
 
-// Keep the original identifier and parameters for previously saved shortcuts.
-struct FlashPerimeterIntent: AppIntent {
-    static var isDiscoverable: Bool { false }
-    static var title: LocalizedStringResource { "Flash Perimeter" }
-    static var description: IntentDescription {
-        "Choose separate tent mode effects. Leave either display blank to use its saved style. Persistent overrides both durations."
-    }
-
-    @Parameter(title: "Color") var color: FlashTint?
-    @Parameter(title: "Inner Display") var innerStyle: DisplayAlert?
-    @Parameter(title: "Outer Display") var outerStyle: DisplayAlert?
-    @Parameter(title: "Full Inner Screen in Tent Mode (Legacy)") var fullInnerScreen: Bool?
-    @Parameter(title: "Persistent") var persistent: Bool?
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        FlashController.shared.start(color?.color, persistent: persistent, fullScreen: fullInnerScreen,
-                                     innerStyle: innerStyle, outerStyle: outerStyle)
-        return .result()
-    }
-}
-
 @MainActor @Observable
 final class FlashController {
     static let shared = FlashController()
@@ -696,47 +656,11 @@ final class FlashController {
     func trigger(_ color: Color, innerStyle: DisplayAlert, outerStyle: DisplayAlert, count: Int) {
         guard enabled, UIApplication.shared.applicationState == .active else { return }
         if tentReady || !mainIsOuter {
-            inner.start(innerStyle, color: color, hold: nil, count: count)
+            inner.start(innerStyle, color: color, count: count)
         }
         if tentReady || mainIsOuter {
-            outer.start(outerStyle, color: color, hold: nil, count: count)
+            outer.start(outerStyle, color: color, count: count)
         }
-    }
-
-    var count = UserDefaults.standard.object(forKey: "flash.count") as? Int ?? 3 {
-        didSet { defaults.set(count, forKey: "flash.count") }
-    }
-    var target = FlashTarget(rawValue: UserDefaults.standard.string(forKey: "flash.target") ?? "") ?? .current {
-        didSet { defaults.set(target.rawValue, forKey: "flash.target") }
-    }
-    var tint = (UserDefaults.standard.data(forKey: "flash.tint").flatMap {
-        try? JSONDecoder().decode(RGB.self, from: $0)
-    })?.color ?? Color.cyan {
-        didSet {
-            if let rgb = RGB(tint) { defaults.set(try? JSONEncoder().encode(rgb), forKey: "flash.tint") }
-        }
-    }
-    var persistent = UserDefaults.standard.bool(forKey: "flash.persistent") {
-        didSet { defaults.set(persistent, forKey: "flash.persistent") }
-    }
-    var innerStyle = FlashController.savedStyle(inner: true) {
-        didSet { defaults.set(innerStyle.rawValue, forKey: "flash.innerStyle") }
-    }
-    var outerStyle = FlashController.savedStyle(inner: false) {
-        didSet { defaults.set(outerStyle.rawValue, forKey: "flash.outerStyle") }
-    }
-
-    private static func savedStyle(inner: Bool) -> DisplayAlert {
-        let storage = UserDefaults.standard
-        let key = inner ? "flash.innerStyle" : "flash.outerStyle"
-        if let raw = storage.string(forKey: key), let style = DisplayAlert(rawValue: raw) { return style }
-        let hold = storage.bool(forKey: "flash.persistent")
-        if storage.bool(forKey: "flash.fullInner") {
-            return inner ? (hold ? .fillHold : .fillGlow) : .off
-        }
-        let old = FlashTarget(rawValue: storage.string(forKey: "flash.target") ?? "") ?? .current
-        let selected = old == .both || (inner ? old == .inner : old == .outer || old == .current)
-        return selected ? (hold ? .edgeHold : .edge) : .off
     }
 
     var tentReady = false {
@@ -744,22 +668,7 @@ final class FlashController {
     }
     let inner = DisplayEffects()
     let outer = DisplayEffects()
-    let edge = AlertSequence()
-    var hasHeld: Bool { inner.hasHeld || outer.hasHeld || !edge.held.isEmpty }
-
-    func start(_ overrideColor: Color? = nil, persistent override: Bool? = nil, fullScreen: Bool? = nil,
-               innerStyle: DisplayAlert? = nil, outerStyle: DisplayAlert? = nil) {
-        guard enabled, UIApplication.shared.applicationState == .active else { return }
-        let color = overrideColor ?? tint
-        if tentReady {
-            let legacy = fullScreen == true
-            inner.start(innerStyle ?? (legacy ? .fillGlow : self.innerStyle), color: color,
-                        hold: override ?? (legacy ? persistent : nil), count: count)
-            outer.start(outerStyle ?? (legacy ? .off : self.outerStyle), color: color, hold: override, count: count)
-        } else if fullScreen != true && innerStyle == nil && outerStyle == nil {
-            edge.start(color, persistent: override ?? persistent, count: count, glow: false)
-        }
-    }
+    var hasHeld: Bool { inner.hasHeld || outer.hasHeld }
 
     func dismissAlert() -> Bool {
         guard hasHeld else { return false }
@@ -770,24 +679,16 @@ final class FlashController {
     func stop() {
         inner.stop()
         outer.stop()
-        edge.stop()
     }
 
     func pauseFlashes() {
         inner.pauseFlashes()
         outer.pauseFlashes()
-        edge.pauseFlashes()
     }
 
     func reset() {
         enabled = false
         intensity = 0.65
-        innerStyle = .off
-        outerStyle = .edge
-        persistent = false
-        count = 3
-        target = .current
-        tint = .cyan
     }
 }
 
@@ -797,10 +698,10 @@ final class DisplayEffects {
     let fill = AlertSequence()
     var hasHeld: Bool { !border.held.isEmpty || !fill.held.isEmpty }
 
-    func start(_ style: DisplayAlert, color: Color, hold: Bool?, count: Int) {
+    func start(_ style: DisplayAlert, color: Color, count: Int) {
         guard style != .off else { return }
         let full = style == .fill || style == .fillGlow || style == .fillHold
-        let persistent = hold ?? (style == .edgeHold || style == .fillHold)
+        let persistent = style == .edgeHold || style == .fillHold
         let glow = style == .edgeGlow || style == .fillGlow
         let sequence = full ? fill : border
         sequence.start(color, persistent: persistent, count: count, glow: glow)
@@ -894,24 +795,29 @@ struct ScreenGlow: View {
 }
 
 struct FlashBorder: View {
+    @ViewBuilder
+    private func outline(_ gradient: AngularGradient) -> some View {
+        if #available(iOS 26, *), outer {
+            ConcentricRectangle()
+                .stroke(gradient, lineWidth: 9)
+                .padding(4.5)
+        } else {
+            RoundedRectangle(cornerRadius: 48, style: .continuous)
+                .strokeBorder(gradient, lineWidth: 9)
+        }
+    }
+
     let outer: Bool
-    let current: Bool
     private let flash = FlashController.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let selected = flash.target == .both || flash.target == (outer ? .outer : .inner)
-            || (flash.target == .current && current)
-        let effects = outer ? flash.outer : flash.inner
-        let sequence = effects.border
-        let legacyColors = !flash.tentReady && selected ? flash.edge.colors : []
-        let colors = sequence.colors + legacyColors
+        let sequence = (outer ? flash.outer : flash.inner).border
+        let colors = sequence.colors
         let stops = colors + [colors.first ?? .clear]
-        let border = RoundedRectangle(cornerRadius: 48, style: .continuous)
-            .strokeBorder(AngularGradient(colors: stops, center: .center), lineWidth: 9)
         ZStack {
-
             if !colors.isEmpty {
+                let border = outline(AngularGradient(colors: stops, center: .center))
                 border.blur(radius: 10).opacity(flash.intensity)
                 border.opacity(flash.intensity)
             }
