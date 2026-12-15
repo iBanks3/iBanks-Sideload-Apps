@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.22",
+          "buildVersion": "23",
+          "date": "2026-12-15",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.22-b23/DuoAmbientClock-0.1.22-b23-unsigned.ipa",
+          "size": 705936,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Choose Digital or Analog and Classic or Neon in Clock Face & Theme. Preview Blue Hour and Ion Dial, customize hands and glow, and match the inner lighting and music player."
+        },
+        {
           "version": "0.1.21",
           "buildVersion": "22",
           "date": "2026-12-14",
