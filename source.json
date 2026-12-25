@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.29",
+          "buildVersion": "31",
+          "date": "2026-12-25",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.29-b31/DuoAmbientClock-0.1.29-b31-unsigned.ipa",
+          "size": 836454,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Now Playing follows clock brightness. Swipe for live 1% adjustments. Tap the screen for options and choose Volume for the system slider. Controls hide after eight seconds. Periodic shifting now includes the test panel."
+        },
+        {
           "version": "0.1.28",
           "buildVersion": "30",
           "date": "2026-12-15",
