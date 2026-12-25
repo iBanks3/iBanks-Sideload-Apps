@@ -40,6 +40,45 @@ struct DeskView: View {
     @State private var cameraRetry = 0
     @State private var allowsInactiveHandoff = true
     @State private var showsControls = true
+    @State private var controlsActivity = UUID()
+    @State private var volumeOnAccessory: Bool?
+    @State private var adjustment: Adjustment?
+    @GestureState private var swiping = false
+
+    private enum Target: String {
+        case outer = "Outer clock brightness"
+        case inner = "Inner clock brightness"
+        case light = "Light intensity"
+    }
+
+    private struct Adjustment {
+        let target: Target
+        let outerSurface: Bool
+        let start: Double
+        var level: Double
+        var feedback: BrightnessFeedback {
+            BrightnessFeedback(onOuterSurface: outerSurface,
+                label: target.rawValue + " " + level.formatted(.percent.precision(.fractionLength(0))))
+        }
+    }
+
+    private func revealControls() {
+        showsControls = true
+        controlsActivity = UUID()
+    }
+
+    private func toggleControls() {
+        if showsControls {
+            volumeOnAccessory = nil
+            showsControls = false
+        } else { revealControls() }
+    }
+
+    private func clockLevel(outer: Bool) -> Double {
+        if let adjustment, adjustment.target == (outer ? .outer : .inner) { return adjustment.level }
+        return outer ? store.value.display.outerContentBrightness : store.value.display.innerContentBrightness
+    }
+
     @State private var brightnessFeedback: BrightnessFeedback?
 
     private struct BrightnessFeedback: Identifiable {
@@ -109,20 +148,11 @@ struct DeskView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .background(SceneScreenReader(screen: $screen, side: $display.viewSide))
-        .overlay {
-            if !showsAmbientLighting {
-                if display.viewSide == .inner || (display.viewSide == .unknown && display.hingeIsOpen) {
-                    dimmingLayer(level: store.value.display.innerContentBrightness)
-                } else if display.viewSide == .outer {
-                    dimmingLayer(level: store.value.display.outerContentBrightness)
-                }
-            }
-        }
         .contentShape(Rectangle())
         .onTapGesture {
-                if !FlashController.shared.dismissAlert() { showsControls.toggle() }
+                if !FlashController.shared.dismissAlert() { toggleControls() }
             }
-        .modifier(MusicStrip(enabled: showMusic && !showingSettings && !showsAmbientLighting && active,
+        .modifier(MusicStrip(revealOptions: revealControls, enabled: showMusic && !showingSettings && !showsAmbientLighting && active,
                              expanded: $expandedMusic, split: store.value.clock.layout == .split, reserveMenu: showsControls,
                              shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance,
                              notification: FlashController.shared.mainEffects.fill))
@@ -137,20 +167,32 @@ struct DeskView: View {
         }
         .simultaneousGesture(brightnessSwipe(onOuterSurface: display.viewSide == .outer))
         .overlay(alignment: .top) { brightnessReadout(onOuterSurface: display.viewSide == .outer) }
+        .task(id: controlsActivity) {
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { return }
+            showsControls = false
+            volumeOnAccessory = nil
+        }
+        .onChange(of: swiping) { _, dragging in
+            if !dragging { adjustment = nil }
+        }
         .task(id: brightnessFeedback?.id) {
             guard let id = brightnessFeedback?.id else { return }
             try? await Task.sleep(for: .seconds(1.4))
             if !Task.isCancelled && brightnessFeedback?.id == id { brightnessFeedback = nil }
         }
         .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
-            showsControls.toggle()
+            toggleControls()
         }
         .overlay(alignment: .bottomTrailing) {
-            if showsControls { controls(outer: false).padding(16) }
+            optionsOverlay(accessory: false)
+        }
+        .overlay {
+            if !showsAmbientLighting { dimmingLayer(level: clockLevel(outer: display.viewSide == .outer)) }
         }
         .statusBarHidden()
         .overlay { perimeter }
-        .overlay { if flash.testing { NotificationTestPanel() } }
+        .overlay { if flash.testing { NotificationTestPanel(shiftsPosition: store.value.clock.shiftsPosition) } }
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, display: display)
                 .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() },
@@ -229,7 +271,9 @@ struct DeskView: View {
     }
 
     private var lighting: some View {
-        AmbientLightingView(settings: store.value.clock.appearance.lighting(store.value.lighting), isActive: active && !showingSettings,
+        var settings = store.value.clock.appearance.lighting(store.value.lighting)
+        if let adjustment, adjustment.target == .light { settings.intensity = adjustment.level }
+        return AmbientLightingView(settings: settings, isActive: active && !showingSettings,
                             thermallyLimited: display.thermallyLimited)
             .overlay {
                 ScreenGlow(sequence: FlashController.shared.mainEffects.fill,
@@ -277,31 +321,33 @@ struct DeskView: View {
                                 .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
                         } else {
                         ClockView(settings: store.value.clock, isActive: active, notification: FlashController.shared.outer.fill)
-                            .overlay { dimmingLayer(level: store.value.display.outerContentBrightness) }
                             .overlay {
                                 Color.clear
                                     .contentShape(Rectangle())
-                                    .gesture(brightnessSwipe(onOuterSurface: true))
                                     .onTapGesture {
-                                        if !FlashController.shared.dismissAlert() { showsControls.toggle() }
+                                        if !FlashController.shared.dismissAlert() { toggleControls() }
                                     }
                                     .accessibilityHidden(true)
                             }
-                            .modifier(MusicStrip(enabled: showMusic && active, expanded: $expandedMusic, split: store.value.clock.layout == .split,
+                            .modifier(MusicStrip(revealOptions: revealControls, enabled: showMusic && active, expanded: $expandedMusic, split: store.value.clock.layout == .split,
                                                  reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition,
                                                  appearance: store.value.clock.appearance,
                                                  notification: FlashController.shared.outer.fill))
+                            .simultaneousGesture(brightnessSwipe(onOuterSurface: true))
                             .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
                             .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
-                                showsControls.toggle()
+                                toggleControls()
                             }
                             .overlay(alignment: .bottomTrailing) {
-                                if showsControls { controls(outer: true).padding(16) }
+                                optionsOverlay(accessory: true)
+                            }
+                            .overlay {
+                                dimmingLayer(level: clockLevel(outer: true))
                             }
                         }
                     }
                     .overlay { FlashBorder(outer: true) }
-                    .overlay { if flash.testing { NotificationTestPanel() } }
+                    .overlay { if flash.testing { NotificationTestPanel(shiftsPosition: store.value.clock.shiftsPosition) } }
                 }
                 .onAvailabilityChange { available in
                     display.accessoryAvailable = available
@@ -314,8 +360,44 @@ struct DeskView: View {
         FlashBorder(outer: display.viewSide == .outer)
     }
 
+    private func optionsOverlay(accessory: Bool) -> some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if volumeOnAccessory == accessory {
+                HStack(spacing: 10) {
+                    Image(systemName: "speaker.wave.2.fill")
+                    OutputVolumeSlider()
+                        .frame(maxWidth: 220, minHeight: 36, maxHeight: 36)
+                        .simultaneousGesture(DragGesture(minimumDistance: 0)
+                            .onChanged { _ in revealControls() }
+                            .onEnded { _ in revealControls() })
+                    Button("Close volume", systemImage: "xmark") {
+                        volumeOnAccessory = nil
+                        revealControls()
+                    }
+                    .labelStyle(.iconOnly)
+                    .frame(width: 36, height: 44)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 4)
+                .background(.regularMaterial, in: Capsule())
+                .padding(.bottom, 64)
+            }
+            controls(outer: accessory)
+                .fixedSize()
+                .simultaneousGesture(TapGesture().onEnded { revealControls() })
+        }
+        .padding(16)
+        .opacity(showsControls ? 1 : 0)
+        .allowsHitTesting(showsControls)
+        .accessibilityHidden(!showsControls)
+    }
+
     private func controls(outer: Bool) -> some View {
         Menu {
+            Button("Volume", systemImage: "speaker.wave.2.fill") {
+                volumeOnAccessory = outer
+                revealControls()
+            }
             Button("Test Notifications", systemImage: "lightbulb.max") {
                 flash.testing = true
             }
@@ -404,9 +486,9 @@ struct DeskView: View {
 
     @ViewBuilder
     private func brightnessReadout(onOuterSurface: Bool) -> some View {
-        if let feedback = brightnessFeedback, feedback.onOuterSurface == onOuterSurface {
+        if let feedback = adjustment?.feedback ?? brightnessFeedback, feedback.onOuterSurface == onOuterSurface {
             Label(feedback.label, systemImage: "sun.max")
-                .font(.caption.weight(.semibold))
+                .font(.caption.weight(.semibold)).monospacedDigit()
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .background(.black.opacity(0.8), in: Capsule())
@@ -417,36 +499,47 @@ struct DeskView: View {
     }
 
     private func brightnessSwipe(onOuterSurface: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 14, coordinateSpace: .local).onEnded { swipe in
-            let x = swipe.translation.width
-            let y = swipe.translation.height
-            let horizontal = abs(x) > abs(y) * 1.2
-            let vertical = abs(y) > abs(x) * 1.2
-            if onOuterSurface {
-                guard horizontal || vertical else { return }
-            } else {
-                guard display.hingePose == .flat, display.viewSide != .outer, horizontal else { return }
+        DragGesture(minimumDistance: 5, coordinateSpace: .local)
+            .updating($swiping) { _, down, _ in down = true }
+            .onChanged { swipe in
+                guard !flash.testing else { return }
+                let x = Double(swipe.translation.width)
+                let y = Double(swipe.translation.height)
+                if adjustment == nil {
+                    let target: Target
+                    let start: Double
+                    if onOuterSurface && abs(y) > abs(x) * 1.2 {
+                        target = .outer
+                        start = store.value.display.outerContentBrightness
+                    } else if abs(x) > abs(y) * 1.2 {
+                        if onOuterSurface || showsAmbientLighting {
+                            target = .light
+                            start = store.value.lighting.intensity
+                        } else {
+                            target = .inner
+                            start = store.value.display.innerContentBrightness
+                        }
+                    } else { return }
+                    brightnessFeedback = nil
+                    adjustment = Adjustment(target: target, outerSurface: onOuterSurface,
+                                            start: start, level: start)
+                }
+                guard let drag = adjustment, drag.outerSurface == onOuterSurface else { return }
+                let delta = (drag.target == .outer ? -y : x) / 400
+                let rounded = ((drag.start + delta) * 100).rounded() / 100
+                let level = min(1, max(drag.target == .light ? 0.05 : 0.10, rounded))
+                if drag.level != level { adjustment?.level = level }
             }
-
-            let level: Double
-            let name: String
-            if onOuterSurface && vertical {
-                level = min(1, max(0.1, store.value.display.outerContentBrightness - Double(y) / 300))
-                store.value.display.outerContentBrightness = level
-                name = "Outer clock brightness"
-            } else if onOuterSurface || showsAmbientLighting {
-                level = min(1, max(0.05, store.value.lighting.intensity + Double(x) / 300))
-                store.value.lighting.intensity = level
-                name = "Light intensity"
-            } else {
-                level = min(1, max(0.1, store.value.display.innerContentBrightness + Double(x) / 300))
-                store.value.display.innerContentBrightness = level
-                name = "Inner clock brightness"
+            .onEnded { _ in
+                guard let drag = adjustment, drag.outerSurface == onOuterSurface else { return }
+                switch drag.target {
+                case .outer: store.value.display.outerContentBrightness = drag.level
+                case .inner: store.value.display.innerContentBrightness = drag.level
+                case .light: store.value.lighting.intensity = drag.level
+                }
+                brightnessFeedback = drag.feedback
+                adjustment = nil
             }
-
-            brightnessFeedback = BrightnessFeedback(onOuterSurface: onOuterSurface,
-                label: name + " " + level.formatted(.percent.precision(.fractionLength(0))))
-        }
     }
 
     private func openCameraSetup(_ setup: CameraSetup) {
@@ -889,7 +982,17 @@ struct FlashBorder: View {
     }
 }
 
+private struct OutputVolumeSlider: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView {
+        let slider = MPVolumeView(frame: .zero)
+        slider.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return slider
+    }
+    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+}
+
 struct MusicStrip: ViewModifier {
+    let revealOptions: () -> Void
     let enabled: Bool
     @Binding var expanded: Bool
     let split: Bool
@@ -1158,7 +1261,9 @@ struct MusicStrip: ViewModifier {
         }
         .background(Color.black.ignoresSafeArea())
         .contentShape(Rectangle())
-        .simultaneousGesture(TapGesture().onEnded { _ = FlashController.shared.dismissAlert() })
+        .simultaneousGesture(TapGesture().onEnded {
+            if !FlashController.shared.dismissAlert() { revealOptions() }
+        })
     }
 
     func body(content: Content) -> some View {
@@ -1237,6 +1342,7 @@ struct TestConfiguration {
 }
 
 struct NotificationTestPanel: View {
+    let shiftsPosition: Bool
     @Bindable private var flash = FlashController.shared
 
     private func options(_ name: String, surface: Binding<NotificationSurface>,
@@ -1311,6 +1417,16 @@ struct NotificationTestPanel: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
             .tint(.primary)
             .padding(14)
+            .modifier(TestPanelShift(enabled: shiftsPosition))
+        }
+    }
+}
+
+private struct TestPanelShift: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        TimelineView(.everyMinute) { tick in
+            content.offset(enabled ? displayOffset(at: tick.date) : .zero)
         }
     }
 }
