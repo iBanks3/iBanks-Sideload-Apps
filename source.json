@@ -218,6 +218,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.30",
+          "buildVersion": "32",
+          "date": "2026-12-25",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/duo-ambient-clock-0.1.30-b32/DuoAmbientClock-0.1.30-b32-unsigned.ipa",
+          "size": 845893,
+          "minOSVersion": "18.0",
+          "localizedDescription": "Tap the speaker beside Repeat in any Now Playing view to adjust volume. Tap the close button or wait eight seconds to restore the playback controls."
+        },
+        {
           "version": "0.1.29",
           "buildVersion": "31",
           "date": "2026-12-25",
