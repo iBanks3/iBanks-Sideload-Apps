@@ -40,12 +40,12 @@ jobs:
           mkdir -p build/package/Payload
           cp -R build/device/Build/Products/Release-iphoneos/DuoAmbientClock.app build/package/Payload/
           cd build/package
-          zip -qr ../DuoAmbientClock-0.1.29-b31-unsigned.ipa Payload
-          unzip -t ../DuoAmbientClock-0.1.29-b31-unsigned.ipa
+          zip -qr ../DuoAmbientClock-0.1.30-b32-unsigned.ipa Payload
+          unzip -t ../DuoAmbientClock-0.1.30-b32-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: DuoAmbientClock-unsigned-IPA
-          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.29-b31-unsigned.ipa
+          path: projects/duo-ambient-clock/build/DuoAmbientClock-0.1.30-b32-unsigned.ipa
           if-no-files-found: error
 
   prerelease:
@@ -63,13 +63,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view duo-ambient-clock-0.1.29-b31 >/dev/null 2>&1; then
+          if gh release view duo-ambient-clock-0.1.30-b32 >/dev/null 2>&1; then
             exit 0
           fi
-          gh release create duo-ambient-clock-0.1.29-b31 DuoAmbientClock-0.1.29-b31-unsigned.ipa \
+          gh release create duo-ambient-clock-0.1.30-b32 DuoAmbientClock-0.1.30-b32-unsigned.ipa \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title 'Duo Ambient Clock 0.1.29 preview (build 31)' \
-            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Live brightness, dimmed Now Playing, temporary volume slider and auto-hiding controls.'
+            --title 'Duo Ambient Clock 0.1.30 preview (build 32)' \
+            --notes 'Unsigned iPhone preview. Sign with your sideloading tool. Clock and lighting target iOS 18.0 or later. The dual-display experiment requires iPhone Duo on iOS 27.1 or later. Inline volume control for compact, split and full-screen Now Playing.'
       - name: Verify catalog metadata
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,15 +77,15 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, zipfile, plistlib, subprocess, hashlib, pathlib
-          release = json.loads(subprocess.check_output(["gh","api","repos/iBanks3/iBanks-Sideload-Apps/releases/tags/duo-ambient-clock-0.1.29-b31"]))
+          release = json.loads(subprocess.check_output(["gh","api","repos/iBanks3/iBanks-Sideload-Apps/releases/tags/duo-ambient-clock-0.1.30-b32"]))
           asset = release["assets"][0]
-          ipa = pathlib.Path("DuoAmbientClock-0.1.29-b31-unsigned.ipa")
+          ipa = pathlib.Path("DuoAmbientClock-0.1.30-b32-unsigned.ipa")
           assert ipa.name == asset["name"] and ipa.stat().st_size == asset["size"]
           assert "sha256:" + hashlib.sha256(ipa.read_bytes()).hexdigest() == asset["digest"]
           with zipfile.ZipFile(ipa) as bundle:
               assert bundle.testzip() is None
               info = plistlib.loads(bundle.read("Payload/DuoAmbientClock.app/Info.plist"))
               assert info["CFBundleIdentifier"] == "com.iBanks.DuoAmbientClock"
-              assert info["CFBundleShortVersionString"] == "0.1.29" and info["CFBundleVersion"] == "31"
+              assert info["CFBundleShortVersionString"] == "0.1.30" and info["CFBundleVersion"] == "32"
           print("Verified catalog entry", release["published_at"], asset["size"], info["MinimumOSVersion"], asset["browser_download_url"])
           PY

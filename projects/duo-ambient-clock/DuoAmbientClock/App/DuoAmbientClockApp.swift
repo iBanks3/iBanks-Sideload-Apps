@@ -41,7 +41,8 @@ struct DeskView: View {
     @State private var allowsInactiveHandoff = true
     @State private var showsControls = true
     @State private var controlsActivity = UUID()
-    @State private var volumeOnAccessory: Bool?
+    @State private var mainVolumeBounds: CGRect = .null
+    @State private var accessoryVolumeBounds: CGRect = .null
     @State private var adjustment: Adjustment?
     @GestureState private var swiping = false
 
@@ -69,7 +70,6 @@ struct DeskView: View {
 
     private func toggleControls() {
         if showsControls {
-            volumeOnAccessory = nil
             showsControls = false
         } else { revealControls() }
     }
@@ -152,7 +152,7 @@ struct DeskView: View {
         .onTapGesture {
                 if !FlashController.shared.dismissAlert() { toggleControls() }
             }
-        .modifier(MusicStrip(revealOptions: revealControls, enabled: showMusic && !showingSettings && !showsAmbientLighting && active,
+        .modifier(MusicStrip(volumeBounds: $mainVolumeBounds, revealOptions: revealControls, enabled: showMusic && !showingSettings && !showsAmbientLighting && active,
                              expanded: $expandedMusic, split: store.value.clock.layout == .split, reserveMenu: showsControls,
                              shiftsPosition: store.value.clock.shiftsPosition, appearance: store.value.clock.appearance,
                              notification: FlashController.shared.mainEffects.fill))
@@ -171,7 +171,6 @@ struct DeskView: View {
             try? await Task.sleep(for: .seconds(8))
             guard !Task.isCancelled else { return }
             showsControls = false
-            volumeOnAccessory = nil
         }
         .onChange(of: swiping) { _, dragging in
             if !dragging { adjustment = nil }
@@ -329,11 +328,11 @@ struct DeskView: View {
                                     }
                                     .accessibilityHidden(true)
                             }
-                            .modifier(MusicStrip(revealOptions: revealControls, enabled: showMusic && active, expanded: $expandedMusic, split: store.value.clock.layout == .split,
+                            .modifier(MusicStrip(volumeBounds: $accessoryVolumeBounds, revealOptions: revealControls, enabled: showMusic && active, expanded: $expandedMusic, split: store.value.clock.layout == .split,
                                                  reserveMenu: showsControls, shiftsPosition: store.value.clock.shiftsPosition,
                                                  appearance: store.value.clock.appearance,
                                                  notification: FlashController.shared.outer.fill))
-                            .simultaneousGesture(brightnessSwipe(onOuterSurface: true))
+                            .simultaneousGesture(brightnessSwipe(onOuterSurface: true, accessory: true))
                             .overlay(alignment: .top) { brightnessReadout(onOuterSurface: true) }
                             .accessibilityAction(named: Text(showsControls ? "Hide controls" : "Show controls")) {
                                 toggleControls()
@@ -361,43 +360,17 @@ struct DeskView: View {
     }
 
     private func optionsOverlay(accessory: Bool) -> some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            if volumeOnAccessory == accessory {
-                HStack(spacing: 10) {
-                    Image(systemName: "speaker.wave.2.fill")
-                    OutputVolumeSlider()
-                        .frame(maxWidth: 220, minHeight: 36, maxHeight: 36)
-                        .simultaneousGesture(DragGesture(minimumDistance: 0)
-                            .onChanged { _ in revealControls() }
-                            .onEnded { _ in revealControls() })
-                    Button("Close volume", systemImage: "xmark") {
-                        volumeOnAccessory = nil
-                        revealControls()
-                    }
-                    .labelStyle(.iconOnly)
-                    .frame(width: 36, height: 44)
-                }
-                .padding(.leading, 16)
-                .padding(.trailing, 4)
-                .background(.regularMaterial, in: Capsule())
-                .padding(.bottom, 64)
-            }
-            controls(outer: accessory)
-                .fixedSize()
-                .simultaneousGesture(TapGesture().onEnded { revealControls() })
-        }
-        .padding(16)
-        .opacity(showsControls ? 1 : 0)
-        .allowsHitTesting(showsControls)
-        .accessibilityHidden(!showsControls)
+        controls(outer: accessory)
+            .fixedSize()
+            .simultaneousGesture(TapGesture().onEnded { revealControls() })
+            .padding(16)
+            .opacity(showsControls ? 1 : 0)
+            .allowsHitTesting(showsControls)
+            .accessibilityHidden(!showsControls)
     }
 
     private func controls(outer: Bool) -> some View {
         Menu {
-            Button("Volume", systemImage: "speaker.wave.2.fill") {
-                volumeOnAccessory = outer
-                revealControls()
-            }
             Button("Test Notifications", systemImage: "lightbulb.max") {
                 flash.testing = true
             }
@@ -498,11 +471,12 @@ struct DeskView: View {
         }
     }
 
-    private func brightnessSwipe(onOuterSurface: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 5, coordinateSpace: .local)
+    private func brightnessSwipe(onOuterSurface: Bool, accessory: Bool = false) -> some Gesture {
+        DragGesture(minimumDistance: 5, coordinateSpace: .global)
             .updating($swiping) { _, down, _ in down = true }
             .onChanged { swipe in
-                guard !flash.testing else { return }
+                let slider = accessory ? accessoryVolumeBounds : mainVolumeBounds
+                guard !flash.testing, !slider.contains(swipe.startLocation) else { return }
                 let x = Double(swipe.translation.width)
                 let y = Double(swipe.translation.height)
                 if adjustment == nil {
@@ -992,6 +966,9 @@ private struct OutputVolumeSlider: UIViewRepresentable {
 }
 
 struct MusicStrip: ViewModifier {
+    @Binding var volumeBounds: CGRect
+    @State private var showingVolume = false
+    @GestureState private var touchingVolume = false
     let revealOptions: () -> Void
     let enabled: Bool
     @Binding var expanded: Bool
@@ -1057,6 +1034,8 @@ struct MusicStrip: ViewModifier {
     }
 
     private func disconnect() {
+        showingVolume = false
+        volumeBounds = .null
         item = nil
         artwork = nil
         expanded = false
@@ -1127,7 +1106,39 @@ struct MusicStrip: ViewModifier {
     }
 
     private var playbackButtons: some View {
-        HStack(spacing: 0) {
+        let width: CGFloat = largeControls ? 336 : 264
+        return HStack(spacing: 0) {
+            if showingVolume {
+                OutputVolumeSlider()
+                    .frame(minWidth: 0, maxWidth: .infinity)
+                    .frame(height: 36)
+                    .padding(.leading, 16)
+                    .simultaneousGesture(DragGesture(minimumDistance: 0)
+                        .updating($touchingVolume) { _, touching, _ in touching = true })
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        volumeBounds = $0.insetBy(dx: -8, dy: -8)
+                    }
+                    .onDisappear { volumeBounds = .null }
+            } else {
+                transportButtons
+            }
+            transport(showingVolume ? "Hide volume" : "Volume",
+                      showingVolume ? "xmark" : "speaker.wave.2.fill") {
+                showingVolume.toggle()
+            }
+            .frame(width: showingVolume ? (largeControls ? 56 : 44) : nil)
+        }
+        .frame(minWidth: 0, idealWidth: width, maxWidth: width)
+        .frame(height: largeControls ? 56 : 44)
+        .task(id: showingVolume && !touchingVolume) {
+            guard showingVolume, !touchingVolume else { return }
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            showingVolume = false
+        }
+    }
+
+    private var transportButtons: some View {
+        Group {
             transport("Shuffle", "shuffle", selected: shuffled) {
                 player.shuffleMode = shuffled ? .off : .songs
                 shuffled = player.shuffleMode == .songs || player.shuffleMode == .albums
@@ -1156,7 +1167,7 @@ struct MusicStrip: ViewModifier {
         let content = ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 track(item).frame(minWidth: 205, idealWidth: 225, maxWidth: .infinity)
-                playbackButtons
+                playbackButtons.fixedSize(horizontal: true, vertical: false)
             }
             VStack(spacing: 2) {
                 track(item)
@@ -1183,6 +1194,7 @@ struct MusicStrip: ViewModifier {
 
     private func expandButton(_ isFull: Bool) -> some View {
         Button {
+            showingVolume = false
             fullScreen = !isFull
         } label: {
             Image(systemName: isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
@@ -1262,7 +1274,7 @@ struct MusicStrip: ViewModifier {
         .background(Color.black.ignoresSafeArea())
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded {
-            if !FlashController.shared.dismissAlert() { revealOptions() }
+            if !showingVolume && !FlashController.shared.dismissAlert() { revealOptions() }
         })
     }
 
@@ -1299,6 +1311,7 @@ struct MusicStrip: ViewModifier {
                 }
             }
             .onChange(of: expanded) { _, open in
+                showingVolume = false
                 if !open { fullScreen = false }
             }
             .task(id: enabled) {
@@ -1319,7 +1332,8 @@ struct MusicStrip: ViewModifier {
                 .foregroundStyle(selected ? Color.black : Color.white)
                 .frame(width: largeControls ? 44 : 32, height: largeControls ? 44 : 32)
                 .background(selected ? Color.white : Color.clear, in: Circle())
-                .frame(width: largeControls ? 56 : 44, height: largeControls ? 56 : 44)
+                .frame(minWidth: 0, maxWidth: .infinity)
+                .frame(height: largeControls ? 56 : 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
