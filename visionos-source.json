@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.3.1",
+          "buildVersion": "129",
+          "date": "2026-12-28",
+          "localizedDescription": "Update the host and paired devices. Settings Sync adds Resend Read Status and optional Sync Message Deletions, including Clear All. Paired devices exchange keyed fingerprints and times. Apple Messages is unchanged. Vision Pro adds Settings → Read Status & Deletions. Update in place with App Groups.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.3.1-b129/Widget-for-Messages-Sideloaded-visionOS-129-unsigned.ipa",
+          "size": 17502150,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.3",
           "buildVersion": "128",
           "date": "2026-12-28",
@@ -73,6 +82,14 @@
     }
   ],
   "news": [
+    {
+      "title": "Widget for Messages Sideloaded 2.3.1",
+      "identifier": "widget-for-messages-2.3.1-b129",
+      "caption": "Resend missed read status and optionally sync manual deletions.",
+      "date": "2026-12-28",
+      "url": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.3.1-b129",
+      "notify": false
+    },
     {
       "title": "Widget for Messages Sideloaded 2.3",
       "identifier": "widget-for-messages-2.3-b128",
