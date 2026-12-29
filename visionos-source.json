@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.5",
+          "buildVersion": "132",
+          "date": "2026-12-29",
+          "localizedDescription": "Follow the new setup checks for Shortcuts, permissions and widgets. Optional Device Sync reconnects automatically while the app is active and when you reopen it after a Mac restart. Update in place with matching App Groups.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.5-b132/Widget-for-Messages-Sideloaded-visionOS-132-unsigned.ipa",
+          "size": 17547281,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.4.1",
           "buildVersion": "131",
           "date": "2026-12-29",
@@ -100,6 +109,14 @@
     }
   ],
   "news": [
+    {
+      "title": "Widget for Messages Sideloaded 2.5",
+      "identifier": "widget-for-messages-2.5-b132",
+      "caption": "Guided setup and automatic reconnect after Mac restarts.",
+      "date": "2026-12-29",
+      "url": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.5-b132",
+      "notify": false
+    },
     {
       "title": "Widget for Messages Sideloaded 2.4.1",
       "identifier": "widget-for-messages-2.4.1-b131",
