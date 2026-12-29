@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.4",
+          "buildVersion": "130",
+          "date": "2026-12-29",
+          "localizedDescription": "Setup now includes optional read and deletion sync. Connection warnings offer troubleshooting and retry. Successful sync reports your model and pairing identifier to the Mac for recent device activity. Update all devices in place with App Groups.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.4-b130/Widget-for-Messages-Sideloaded-visionOS-130-unsigned.ipa",
+          "size": 17517487,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.3.1",
           "buildVersion": "129",
           "date": "2026-12-28",
@@ -82,6 +91,14 @@
     }
   ],
   "news": [
+    {
+      "title": "Widget for Messages Sideloaded 2.4",
+      "identifier": "widget-for-messages-2.4-b130",
+      "caption": "Configure sync in setup and see recent devices on your Mac.",
+      "date": "2026-12-29",
+      "url": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.4-b130",
+      "notify": false
+    },
     {
       "title": "Widget for Messages Sideloaded 2.3.1",
       "identifier": "widget-for-messages-2.3.1-b129",

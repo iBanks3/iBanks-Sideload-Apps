@@ -1,4 +1,4 @@
-# Settings Sync — Widget for Messages Sideloaded 2.3.1 (129)
+# Settings Sync — Widget for Messages Sideloaded 2.4 (130)
 
 Settings Sync is optional and off by default. It shares each conversation's **Auto Delete**, **Show Notifications**, **Has Group Name**, and **Group Name** among paired iPhone, iPad, Apple Vision Pro, and Mac installations. It does not require CloudKit or iCloud entitlements.
 
@@ -55,3 +55,7 @@ The protocol whitelists only hashed conversation IDs and the four option values.
 The implementation passed standalone protocol, conflict, persistence, and payload-boundary tests before release. These tests do not replace checks on signed devices.
 
 Physical-device Tailscale connectivity, Keychain persistence under the user's signer, and signed-widget rendering still need device verification.
+
+Setup now includes group lookup and Full Disk Access instructions on Mac, plus optional Sync Read Status and Sync Message Deletions on all platforms. On macOS 27, after updating this app, remove the previous Full Disk Access entry and add the updated app again if you use automatic group naming.
+
+Settings Sync shows connection help and retry guidance. The Mac host shows updated devices by model and a short identifier after a successful sync. Active means a check-in within 60 seconds. Sleeping devices may appear offline. The host keeps this list in memory for up to one day or until restart. No personal device names or message text are needed for this list.
