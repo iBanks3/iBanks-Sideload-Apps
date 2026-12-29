@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.3",
+          "buildVersion": "128",
+          "date": "2026-12-28",
+          "localizedDescription": "Enable Sync Read Status on each updated device in Settings → Settings Sync. New reads share read times and hashed conversation IDs through the paired Mac host. Auto Delete applies. Message bodies remain local. Update in place with App Groups for the app and widget.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.3-b128/Widget-for-Messages-Sideloaded-iOS-iPadOS-128-unsigned.ipa",
+          "size": 45536886,
+          "minOSVersion": "18.4"
+        },
+        {
           "version": "2.2",
           "buildVersion": "123",
           "date": "2026-12-28",
@@ -507,6 +516,14 @@
     }
   ],
   "news": [
+    {
+      "title": "Widget for Messages Sideloaded 2.3",
+      "identifier": "widget-for-messages-2.3-b128",
+      "caption": "Optionally sync read status with paired devices.",
+      "date": "2026-12-28",
+      "url": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.3-b128",
+      "notify": false
+    },
     {
       "title": "Widget for Messages Sideloaded 2.2",
       "identifier": "widget-for-messages-2.2-b123",

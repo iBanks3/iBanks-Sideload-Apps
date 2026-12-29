@@ -1,8 +1,10 @@
-# Settings Sync — Widget for Messages Sideloaded 2.1 (121)
+# Settings Sync — Widget for Messages Sideloaded 2.3 (128)
 
 Settings Sync is optional and off by default. It shares each conversation's **Auto Delete**, **Show Notifications**, **Has Group Name**, and **Group Name** among paired iPhone, iPad, Apple Vision Pro, and Mac installations. It does not require CloudKit or iCloud entitlements.
 
-Message bodies, contact photos, read status, deletion events, Contact Groups, and global widget display preferences are not transferred by this feature. Device notification permission and message intake automations remain device-specific.
+**Sync Read Status** is optional on each device. Update the host and clients to 2.3. Enabling this shares new read times and hashed conversation IDs through the Mac with paired clients. Only participating devices apply reads. Auto Delete applies, and delayed arrivals or clock differences can affect matching. Apple Messages receipts are unchanged.
+
+Message bodies, contact photos, deletion events, Contact Groups, and global widget display preferences are not transferred by this feature. Device notification permission and message intake automations remain device-specific.
 
 ## First setup
 
