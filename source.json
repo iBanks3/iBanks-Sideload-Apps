@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.2",
+          "buildVersion": "123",
+          "date": "2026-12-28",
+          "localizedDescription": "Create a 4- or 6-digit app PIN in Settings → App Lock. Biometrics are optional. Your device passcode cannot replace a forgotten PIN. Widgets, notifications, Live Activities and Shortcuts remain available and can reveal messages. Update in place with App Groups for both app and widget.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.2-b123/Widget-for-Messages-Sideloaded-iOS-iPadOS-123-unsigned.ipa",
+          "size": 45523502,
+          "minOSVersion": "18.4"
+        },
+        {
           "version": "2.1",
           "buildVersion": "121",
           "date": "2026-12-02",
@@ -66,7 +75,8 @@
         ],
         "privacy": {
           "NSContactsUsageDescription": "Widget for Messages needs access to your contacts to identify message senders and organize conversations using contact groups you create. This helps display contact names and photos in your message widgets.",
-          "NSUserNotificationsUsageDescription": "Widget for Messages Sideloaded can send you notifications about new messages to help you stay updated. You can customize notification settings for each conversation."
+          "NSUserNotificationsUsageDescription": "Widget for Messages Sideloaded can send you notifications about new messages to help you stay updated. You can customize notification settings for each conversation.",
+          "NSFaceIDUsageDescription": "Use Face ID to unlock conversations and change App Lock."
         }
       }
     },
@@ -497,6 +507,14 @@
     }
   ],
   "news": [
+    {
+      "title": "Widget for Messages Sideloaded 2.2",
+      "identifier": "widget-for-messages-2.2-b123",
+      "caption": "Lock conversations with a separate app PIN and optional biometrics.",
+      "date": "2026-12-28",
+      "url": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.2-b123",
+      "notify": false
+    },
     {
       "title": "Shortcuts Time Machine 1.0.2",
       "identifier": "shortcuts-time-machine-1.0.2-b54",
