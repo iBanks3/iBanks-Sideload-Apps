@@ -15,6 +15,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.4.1",
+          "buildVersion": "131",
+          "date": "2026-12-29",
+          "localizedDescription": "Find setup and Shortcuts together in Setup & Sync. Tailscale is only required for optional Device Sync with a Mac. Use automations alone for independent widgets. Update in place with App Groups.",
+          "downloadURL": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/download/widget-for-messages-2.4.1-b131/Widget-for-Messages-Sideloaded-visionOS-131-unsigned.ipa",
+          "size": 17520153,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.4",
           "buildVersion": "130",
           "date": "2026-12-29",
@@ -91,6 +100,14 @@
     }
   ],
   "news": [
+    {
+      "title": "Widget for Messages Sideloaded 2.4.1",
+      "identifier": "widget-for-messages-2.4.1-b131",
+      "caption": "Simpler Setup & Sync and friendly device names on Mac.",
+      "date": "2026-12-29",
+      "url": "https://github.com/iBanks3/iBanks-Sideload-Apps/releases/tag/widget-for-messages-2.4.1-b131",
+      "notify": false
+    },
     {
       "title": "Widget for Messages Sideloaded 2.4",
       "identifier": "widget-for-messages-2.4-b130",

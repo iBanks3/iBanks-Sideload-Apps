@@ -1,10 +1,18 @@
-# Settings Sync — Widget for Messages Sideloaded 2.4 (130)
+# Device Sync — Widget for Messages Sideloaded 2.4.1 (131)
 
-Settings Sync is optional and off by default. It shares each conversation's **Auto Delete**, **Show Notifications**, **Has Group Name**, and **Group Name** among paired iPhone, iPad, Apple Vision Pro, and Mac installations. It does not require CloudKit or iCloud entitlements.
+## Shortcuts only
 
-**Sync Read Status** is optional on each device. Update the host and clients to 2.3. Enabling this shares new read times and hashed conversation IDs through the Mac with paired clients. Only participating devices apply reads. Auto Delete applies, and delayed arrivals or clock differences can affect matching. Apple Messages receipts are unchanged.
+Set up the Messages automation in Shortcuts on each device where you want to receive messages. Use **Settings → Setup & Sync → Setup Guide**. Each device can run independently. You can skip Tailscale, the Mac host and pairing, even if you use several devices.
 
-**Sync Message Deletions** is optional per device. Includes manual deletion and Clear All. The Mac and paired devices receive keyed message fingerprints and timestamps. Matching requires arrival times within two minutes and no later than deletion. Identical repeated messages may be ambiguous. Up to 1,500 identifiers are kept for 30 days of active sync. Apple Messages is unaffected. Use Resend Read Status on the source device for missed reads.
+## Why syncing requires Tailscale
+
+[Install Tailscale](https://tailscale.com/download) on the Mac host and each participating device. Sign in to the same private network. Tailscale gives paired devices a private HTTPS route to your Mac, including when you are away from home. [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) makes the local sync service reachable on that network. Keep the Mac awake, the app running and Tailscale connected. Shortcuts still supplies messages separately on each device.
+
+Device Sync is optional and off by default. It shares each conversation's **Auto Delete**, **Show Notifications**, **Has Group Name**, and **Group Name** among paired iPhone, iPad, Apple Vision Pro, and Mac installations. It does not require CloudKit or iCloud entitlements.
+
+**Sync Read Status** is optional on each device. Enable it in Settings → Setup & Sync → Device Sync on participating devices. New reads share the read time and hashed conversation identifiers through the paired host. All paired clients can receive this metadata. Only devices with the switch enabled apply it. Auto Delete applies on those devices. This does not change Apple Messages receipts. Matching uses local arrival times, so delayed delivery and clock differences can affect results.
+
+**Sync Message Deletions** is optional per device. Enable it only where you want manual deletion and Clear All to apply. Paired replicas exchange keyed fingerprints and receipt/deletion times. Matching requires the same sender, conversation and content with arrival times within two minutes and no later than deletion. Repeated identical messages in this window can be ambiguous. The active sync history retains up to 1,500 identifiers for 30 days. Apple Messages is unchanged.
 
 Message bodies, contact photos, Contact Groups, and global widget display preferences are not transferred by this feature. Device notification permission and message intake automations remain device-specific.
 
@@ -12,10 +20,10 @@ Message bodies, contact photos, Contact Groups, and global widget display prefer
 
 1. Update the sideloaded apps in place. Keep the existing bundle IDs and App Groups; do not uninstall the existing app.
 2. Connect the Mac and other devices to your Tailscale network.
-3. On the Mac, open Settings → Settings Sync. Check the Mac's existing conversation options before hosting: they become the starting values for matching conversations on the paired devices.
+3. On the Mac, open Settings → Setup & Sync → Device Sync. Check the Mac's existing conversation options before hosting: they become the starting values for matching conversations on the paired devices.
 4. In Terminal, run `tailscale serve --bg --set-path=/wfm-settings http://127.0.0.1:8767`. If needed, the installed Mac app's executable can be used as the command: `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --set-path=/wfm-settings http://127.0.0.1:8767`. Tailscale may ask you to enable HTTPS in its admin console. Use **Serve**, which is private to the tailnet.
 5. Copy the HTTPS URL displayed by Tailscale, ending in `/wfm-settings`, into the Mac's Host on This Mac address field. For example: `https://your-mac.your-tailnet.ts.net/wfm-settings`. Press **Start Hosting**.
-6. Press **Copy Pairing Code**. On each other device, open Settings → Settings Sync, paste the code, and press **Connect**. Keep this code private; it contains a bearer credential.
+6. Press **Copy Pairing Code**. On each other device, open Settings → Setup & Sync → Device Sync, paste the code, and press **Connect**. Keep this code private; it contains a bearer credential.
 7. Keep the Mac app running and the Mac awake. Add Widget for Messages Sideloaded to macOS Login Items if desired. The saved host starts again when the app launches; Tailscale Serve's `--bg` configuration persists separately.
 
 No existing Tailscale root route needs to be replaced; the command adds the dedicated `/wfm-settings` path. If that path already serves another application, resolve that conflict before running it. Stop forwarding this path with `tailscale serve --https=443 --set-path=/wfm-settings off` when permanently retiring the host. Do not reset all Serve routes.
@@ -38,9 +46,9 @@ Conversation matching reuses the existing participant-derived SHA-256 identifier
 
 The Mac backend listens only on `127.0.0.1:8767`. Tailscale Serve terminates HTTPS and restricts network access to the tailnet. Clients accept only HTTPS `.ts.net` addresses with the dedicated path, validate TLS normally, and refuse redirects. A random 256-bit pairing token is stored in Keychain; it is never placed in query parameters, process arguments, logs, or widget snapshots. Pairing codes should not be posted in bug reports.
 
-The protocol whitelists only hashed conversation IDs and the four option values. Requests and responses are limited to 1 MiB / 4,000 identities. The host acknowledges a merge after an atomic disk write. The new settings replica and host files are separate from `Messages.sqlite`; no message schema migration, storage path, URL scheme, Shortcuts parameter, or bundle ID changes are required.
+The protocol carries hashed conversation IDs, conversation options and version information. Optional read and deletion sync add timestamps and keyed deletion fingerprints. Clients send their hardware model and pairing identifier to the Mac for the activity list. Requests and responses are limited to 1 MiB / 4,000 identities. The host acknowledges a merge after an atomic disk write. The new settings replica and host files are separate from `Messages.sqlite`; no message schema migration, storage path, URL scheme, Shortcuts parameter, or bundle ID changes are required.
 
-## Physical-device verification
+## Testing device sync
 
 - Install the update over each existing sideloaded app with App Groups preserved for app and extension.
 - Before enabling sync, confirm existing messages and widgets still appear.
@@ -52,10 +60,10 @@ The protocol whitelists only hashed conversation IDs and the four option values.
 
 ## Verification and release state
 
-The implementation passed standalone protocol, conflict, persistence, and payload-boundary tests before release. These tests do not replace checks on signed devices.
+The standalone protocol/host-storage tests cover independent offline edits, deterministic same-field conflicts, idempotent retries, stale clients, portable aliases, cleared names, restart persistence, corrupt storage, unsafe pairing URLs, and the absence of message fields in the payload. Run `zsh Tests/run-settings-sync-tests.sh` from this directory.
 
-Physical-device Tailscale connectivity, Keychain persistence under the user's signer, and signed-widget rendering still need device verification.
+Physical-device Tailscale connectivity, Keychain persistence under the user's signer, and signed-widget rendering need device verification.
 
 Setup now includes group lookup and Full Disk Access instructions on Mac, plus optional Sync Read Status and Sync Message Deletions on all platforms. On macOS 27, after updating this app, remove the previous Full Disk Access entry and add the updated app again if you use automatic group naming.
 
-Settings Sync shows connection help and retry guidance. The Mac host shows updated devices by model and a short identifier after a successful sync. Active means a check-in within 60 seconds. Sleeping devices may appear offline. The host keeps this list in memory for up to one day or until restart. No personal device names or message text are needed for this list.
+Device Sync shows connection help and retry guidance. The Mac host shows updated devices by model and, for duplicate models, a short identifier after a successful sync. Active means a check-in within 60 seconds. Sleeping devices may appear offline. The host keeps this list in memory for up to one day or until restart. No personal device names or message text are needed for this list.
